@@ -3,7 +3,7 @@
 import pytest
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_gas_z_factor(mcp_client, sample_gas_params):
     """Test gas Z-factor calculation."""
     result = await mcp_client.call_tool(
@@ -20,7 +20,7 @@ async def test_gas_z_factor(mcp_client, sample_gas_params):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
 
     assert "value" in result
     assert isinstance(result["value"], float)
@@ -29,7 +29,7 @@ async def test_gas_z_factor(mcp_client, sample_gas_params):
     assert result["units"] == "dimensionless"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_gas_z_factor_array(mcp_client, sample_gas_params):
     """Test gas Z-factor calculation with array input."""
     pressures = [1000.0, 2000.0, 3000.0, 4000.0]
@@ -48,7 +48,7 @@ async def test_gas_z_factor_array(mcp_client, sample_gas_params):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
 
     assert "value" in result
     assert isinstance(result["value"], list)
@@ -56,7 +56,7 @@ async def test_gas_z_factor_array(mcp_client, sample_gas_params):
     assert all(0 < v <= 2.0 for v in result["value"])
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_gas_critical_properties(mcp_client, sample_gas_params):
     """Test gas critical properties calculation."""
     result = await mcp_client.call_tool(
@@ -71,7 +71,7 @@ async def test_gas_critical_properties(mcp_client, sample_gas_params):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
 
     assert "value" in result
     assert isinstance(result["value"], dict)
@@ -83,7 +83,7 @@ async def test_gas_critical_properties(mcp_client, sample_gas_params):
     assert result["units"]["pc"] == "psia"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_gas_formation_volume_factor(mcp_client, sample_gas_params):
     """Test gas FVF calculation."""
     result = await mcp_client.call_tool(
@@ -100,7 +100,7 @@ async def test_gas_formation_volume_factor(mcp_client, sample_gas_params):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
 
     assert "value" in result
     assert isinstance(result["value"], float)
@@ -108,7 +108,7 @@ async def test_gas_formation_volume_factor(mcp_client, sample_gas_params):
     assert result["units"] == "rcf/scf"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_gas_viscosity(mcp_client, sample_gas_params):
     """Test gas viscosity calculation."""
     result = await mcp_client.call_tool(
@@ -125,7 +125,7 @@ async def test_gas_viscosity(mcp_client, sample_gas_params):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
 
     assert "value" in result
     assert isinstance(result["value"], float)
@@ -133,7 +133,7 @@ async def test_gas_viscosity(mcp_client, sample_gas_params):
     assert result["units"] == "cP"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_gas_density(mcp_client, sample_gas_params):
     """Test gas density calculation."""
     result = await mcp_client.call_tool(
@@ -150,7 +150,7 @@ async def test_gas_density(mcp_client, sample_gas_params):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
 
     assert "value" in result
     assert isinstance(result["value"], float)
@@ -158,7 +158,7 @@ async def test_gas_density(mcp_client, sample_gas_params):
     assert result["units"] == "lb/cuft"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_gas_compressibility(mcp_client, sample_gas_params):
     """Test gas compressibility calculation."""
     result = await mcp_client.call_tool(
@@ -175,7 +175,7 @@ async def test_gas_compressibility(mcp_client, sample_gas_params):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
 
     assert "value" in result
     assert isinstance(result["value"], float)
@@ -183,7 +183,7 @@ async def test_gas_compressibility(mcp_client, sample_gas_params):
     assert result["units"] == "1/psi"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_gas_with_impurities(mcp_client):
     """Test gas calculations with non-hydrocarbon impurities."""
     result = await mcp_client.call_tool(
@@ -200,7 +200,7 @@ async def test_gas_with_impurities(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
 
     assert "value" in result
     assert isinstance(result["value"], float)

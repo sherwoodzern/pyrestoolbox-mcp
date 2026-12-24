@@ -56,8 +56,8 @@ pyResToolbox MCP Server v2.0.0 has been verified for production use with 108 MCP
 
 ## Dependencies
 
-- Python 3.10+
-- fastmcp >= 3.0.0
+- Python 3.11+
+- mcp >= 2, < 3
 - pyrestoolbox >= 3.0.4
 - pydantic >= 2.0.0
 - numpy >= 1.24.0

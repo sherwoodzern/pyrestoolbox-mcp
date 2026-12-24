@@ -22,7 +22,7 @@ provides 108 production-ready reservoir engineering tools via the Model Context 
 
 The server wraps the [pyResToolbox](https://github.com/mwburgoyne/pyResToolbox) Python
 library by Mark Burgoyne and is served through
-[FastMCP](https://github.com/jlowin/fastmcp).
+[MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk).
 
 **Repository:** https://github.com/gabrielserrao/pyrestoolbox-mcp
 

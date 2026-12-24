@@ -3,7 +3,7 @@
 import pytest
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_fit_relative_permeability(mcp_client):
     """Test relative permeability curve fitting."""
     result = await mcp_client.call_tool(
@@ -19,11 +19,11 @@ async def test_fit_relative_permeability(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert isinstance(result, dict)
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_fit_relative_permeability_best(mcp_client):
     """Test best-fit relative permeability model selection."""
     result = await mcp_client.call_tool(
@@ -38,11 +38,11 @@ async def test_fit_relative_permeability_best(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert isinstance(result, dict)
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_check_let_physical(mcp_client):
     """Test LET physical validity check."""
     result = await mcp_client.call_tool(
@@ -56,12 +56,12 @@ async def test_check_let_physical(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "is_physical" in result
     assert isinstance(result["is_physical"], bool)
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_evaluate_jerauld(mcp_client):
     """Test Jerauld relative permeability evaluation."""
     result = await mcp_client.call_tool(
@@ -74,12 +74,12 @@ async def test_evaluate_jerauld(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "kr" in result
     assert len(result["kr"]) == 6
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_generate_pvtw_table(mcp_client):
     """Test PVTW table generation."""
     result = await mcp_client.call_tool(
@@ -93,5 +93,5 @@ async def test_generate_pvtw_table(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert isinstance(result, dict)

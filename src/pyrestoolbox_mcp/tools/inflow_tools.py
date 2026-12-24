@@ -1,6 +1,7 @@
-"""Inflow Performance calculation tools for FastMCP."""
+"""Inflow Performance calculation tools for MCPServer."""
 
 import warnings
+from typing import Any
 
 # Suppress pkg_resources deprecation warning from pyrestoolbox
 warnings.filterwarnings("ignore", category=UserWarning, message=".*pkg_resources.*")
@@ -9,7 +10,7 @@ import numpy as np  # noqa: E402
 import pyrestoolbox.oil as oil  # noqa: E402
 import pyrestoolbox.gas as gas  # noqa: E402
 from pyrestoolbox.classes import rs_method, bo_method  # noqa: E402
-from fastmcp import FastMCP  # noqa: E402
+from mcp.server.mcpserver import MCPServer  # noqa: E402
 
 from ..models.inflow_models import (  # noqa: E402
     OilRateRadialRequest,
@@ -19,11 +20,11 @@ from ..models.inflow_models import (  # noqa: E402
 )
 
 
-def register_inflow_tools(mcp: FastMCP) -> None:
+def register_inflow_tools(mcp: MCPServer) -> None:
     """Register all inflow performance tools with the MCP server."""
 
     @mcp.tool()
-    def oil_rate_radial(request: OilRateRadialRequest) -> dict:
+    def oil_rate_radial(request: OilRateRadialRequest) -> dict[str, Any]:
         """Calculate oil production rate for radial flow (vertical well).
 
         **INFLOW PERFORMANCE TOOL** - Computes oil production rate for vertical wells
@@ -210,7 +211,7 @@ def register_inflow_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def oil_rate_linear(request: OilRateLinearRequest) -> dict:
+    def oil_rate_linear(request: OilRateLinearRequest) -> dict[str, Any]:
         """Calculate oil production rate for linear flow.
 
         **INFLOW PERFORMANCE TOOL** - Computes oil production rate for horizontal wells
@@ -376,7 +377,7 @@ def register_inflow_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def gas_rate_radial(request: GasRateRadialRequest) -> dict:
+    def gas_rate_radial(request: GasRateRadialRequest) -> dict[str, Any]:
         """Calculate gas production rate for radial flow (vertical well).
 
         **INFLOW PERFORMANCE TOOL** - Computes gas production rate for vertical wells
@@ -499,7 +500,7 @@ def register_inflow_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def gas_rate_linear(request: GasRateLinearRequest) -> dict:
+    def gas_rate_linear(request: GasRateLinearRequest) -> dict[str, Any]:
         """Calculate gas production rate for linear flow.
 
         **INFLOW PERFORMANCE TOOL** - Computes gas production rate for horizontal wells

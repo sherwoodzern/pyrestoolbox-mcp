@@ -15,7 +15,7 @@ services:
     # For STDIO, typically used with docker exec or programmatic access
     stdin_open: true
     tty: true
-    command: ["fastmcp", "run", "server.py"]
+    command: ["python", "server.py"]
     networks:
       - mcp-network
     profiles:
@@ -34,7 +34,7 @@ services:
     environment:
       - MCP_TRANSPORT=http
       - PYTHONUNBUFFERED=1
-    command: ["fastmcp", "run", "server.py", "--transport", "http", "--host", "0.0.0.0", "--port", "8000"]
+    command: ["python", "server.py", "--transport", "http", "--host", "0.0.0.0", "--port", "8000"]
     networks:
       - mcp-network
     healthcheck:
@@ -59,7 +59,7 @@ services:
     environment:
       - MCP_TRANSPORT=sse
       - PYTHONUNBUFFERED=1
-    command: ["fastmcp", "run", "server.py", "--transport", "sse", "--host", "0.0.0.0", "--port", "8000"]
+    command: ["python", "server.py", "--transport", "sse", "--host", "0.0.0.0", "--port", "8000"]
     networks:
       - mcp-network
     healthcheck:

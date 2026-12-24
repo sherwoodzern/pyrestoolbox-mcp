@@ -2,15 +2,14 @@
 """Entry point for pyResToolbox MCP server.
 
 Run with:
-    fastmcp run server.py
+    python server.py
 
 Or for HTTP:
-    fastmcp run server.py --transport http --port 8000
+    python server.py --transport http --port 8000
 """
 
-from pyrestoolbox_mcp import mcp
+from pyrestoolbox_mcp import mcp  # noqa: F401
+from pyrestoolbox_mcp.__main__ import main
 
 if __name__ == "__main__":
-    # Run the MCP server
-    # Default is STDIO transport for local Claude Desktop integration
-    mcp.run()
+    main()

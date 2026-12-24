@@ -3,7 +3,7 @@
 import pytest
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_gas_material_balance(mcp_client):
     """Test gas material balance (P/Z analysis)."""
     result = await mcp_client.call_tool(
@@ -17,7 +17,7 @@ async def test_gas_material_balance(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "ogip" in result
     assert result["ogip"] > 0
     assert "pz_values" in result

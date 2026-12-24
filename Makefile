@@ -39,7 +39,7 @@ uv-sync:
 	uv sync
 
 uv-server:
-	uv run fastmcp run server.py
+	uv run python server.py
 
 uv-test:
 	uv run python test_server.py
@@ -72,7 +72,7 @@ test:
 	@echo "To run pytest tests: pytest"
 
 server:
-	fastmcp run server.py
+	python server.py
 
 clean:
 	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true

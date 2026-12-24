@@ -3,7 +3,7 @@
 import pytest
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_vertical_stress_onshore(mcp_client):
     """Test onshore vertical stress calculation."""
     result = await mcp_client.call_tool(
@@ -17,14 +17,14 @@ async def test_vertical_stress_onshore(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "value" in result
     assert "gradient" in result
     assert result["value"] > 0
     assert 0.9 < result["gradient"] < 1.1
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_vertical_stress_offshore(mcp_client):
     """Test offshore vertical stress with water column."""
     result = await mcp_client.call_tool(
@@ -38,12 +38,12 @@ async def test_vertical_stress_offshore(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert result["value"] > 0
     assert 0.8 < result["gradient"] < 1.0
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_pore_pressure_eaton_sonic(mcp_client):
     """Test Eaton's method with sonic data showing overpressure."""
     result = await mcp_client.call_tool(
@@ -59,13 +59,13 @@ async def test_pore_pressure_eaton_sonic(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert result["value"] > 0
     assert result["gradient"] > 0.465
     assert result["overpressure"] > 0
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_pore_pressure_eaton_resistivity(mcp_client):
     """Test Eaton's method with resistivity data."""
     result = await mcp_client.call_tool(
@@ -81,12 +81,12 @@ async def test_pore_pressure_eaton_resistivity(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert result["value"] > 0
     assert result["gradient"] > 0
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_effective_stress_scalar(mcp_client):
     """Test effective stress with scalar inputs."""
     result = await mcp_client.call_tool(
@@ -99,12 +99,12 @@ async def test_effective_stress_scalar(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert isinstance(result["value"], float)
     assert abs(result["value"] - 5720.0) < 100
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_effective_stress_array(mcp_client):
     """Test effective stress with array inputs."""
     result = await mcp_client.call_tool(
@@ -117,13 +117,13 @@ async def test_effective_stress_array(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert isinstance(result["value"], list)
     assert len(result["value"]) == 3
     assert all(v > 0 for v in result["value"])
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_horizontal_stress_normal(mcp_client):
     """Test horizontal stress in normal faulting regime."""
     result = await mcp_client.call_tool(
@@ -138,13 +138,13 @@ async def test_horizontal_stress_normal(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert result["sigma_h_min"] > 0
     assert result["sigma_h_max"] >= result["sigma_h_min"]
     assert result["stress_regime"] == "normal"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_horizontal_stress_strike_slip(mcp_client):
     """Test horizontal stress in strike-slip regime."""
     result = await mcp_client.call_tool(
@@ -159,11 +159,11 @@ async def test_horizontal_stress_strike_slip(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert result["stress_regime"] == "strike-slip"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_elastic_moduli_E_nu(mcp_client):
     """Test conversion from Young's modulus and Poisson's ratio."""
     result = await mcp_client.call_tool(
@@ -175,7 +175,7 @@ async def test_elastic_moduli_E_nu(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert all(
         k in result
         for k in [
@@ -192,7 +192,7 @@ async def test_elastic_moduli_E_nu(mcp_client):
     assert result["bulk_modulus"] > 0
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_elastic_moduli_K_G(mcp_client):
     """Test conversion from bulk and shear moduli."""
     result = await mcp_client.call_tool(
@@ -204,12 +204,12 @@ async def test_elastic_moduli_K_G(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert result["youngs_modulus"] > 0
     assert 0 < result["poisson_ratio"] < 0.5
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_rock_strength_mohr_coulomb(mcp_client):
     """Test Mohr-Coulomb failure criterion."""
     result = await mcp_client.call_tool(
@@ -222,14 +222,14 @@ async def test_rock_strength_mohr_coulomb(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert result["max_principal_stress"] > 0
     assert result["unconfined_strength"] > 0
     assert result["q_factor"] > 1.0
     assert result["shear_strength"] > 500.0
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_dynamic_to_static_moduli(mcp_client):
     """Test Eissa-Kazi correlation for sandstone."""
     result = await mcp_client.call_tool(
@@ -243,13 +243,13 @@ async def test_dynamic_to_static_moduli(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert result["static_youngs"] < 1500000.0
     assert result["static_poisson"] < 0.20
     assert 0.4 < result["correction_factor"] < 0.8
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_breakout_width(mcp_client):
     """Test breakout calculation for stable wellbore."""
     result = await mcp_client.call_tool(
@@ -266,13 +266,13 @@ async def test_breakout_width(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "breakout_width" in result
     assert "failure_status" in result
     assert result["breakout_width"] >= 0
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_fracture_gradient_eaton(mcp_client):
     """Test fracture gradient using Eaton method."""
     result = await mcp_client.call_tool(
@@ -287,13 +287,13 @@ async def test_fracture_gradient_eaton(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert result["fracture_pressure"] > 4680.0
     assert 0.5 < result["fracture_gradient"] < 1.0
     assert result["equivalent_mud_weight"] > 0
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_mud_weight_window(mcp_client):
     """Test safe mud weight window."""
     result = await mcp_client.call_tool(
@@ -308,12 +308,12 @@ async def test_mud_weight_window(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert result["max_mud_weight"] > result["min_mud_weight"]
     assert result["window_width"] > 0
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_critical_mud_weight(mcp_client):
     """Test critical mud weight for collapse prevention."""
     result = await mcp_client.call_tool(
@@ -331,12 +331,12 @@ async def test_critical_mud_weight(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert result["critical_mud_weight"] > 0
     assert result["collapse_pressure"] > 4680.0
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_reservoir_compaction(mcp_client):
     """Test reservoir compaction from pressure depletion."""
     result = await mcp_client.call_tool(
@@ -351,14 +351,14 @@ async def test_reservoir_compaction(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert result["compaction"] > 0
     assert result["subsidence"] > 0
     assert result["subsidence"] < result["compaction"]
     assert result["strain"] > 0
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_pore_compressibility(mcp_client):
     """Test pore compressibility from elastic moduli."""
     result = await mcp_client.call_tool(
@@ -372,13 +372,13 @@ async def test_pore_compressibility(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert result["pore_compressibility"] > 0
     assert result["bulk_compressibility"] > 0
     assert result["pore_compressibility"] > result["bulk_compressibility"]
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_leak_off_pressure(mcp_client):
     """Test LOT analysis."""
     result = await mcp_client.call_tool(
@@ -393,14 +393,14 @@ async def test_leak_off_pressure(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert result["sigma_h_min"] > 0
     assert result["sigma_h_min"] > 4680.0
     assert result["fracture_gradient"] > 0
     assert result["breakdown_pressure"] is not None
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_fracture_width_pkn(mcp_client):
     """Test PKN fracture width model."""
     result = await mcp_client.call_tool(
@@ -416,13 +416,13 @@ async def test_fracture_width_pkn(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert result["avg_width"] > 0
     assert result["max_width"] > result["avg_width"]
     assert result["model_used"] == "PKN"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_fracture_width_kgd(mcp_client):
     """Test KGD fracture width model."""
     result = await mcp_client.call_tool(
@@ -438,7 +438,7 @@ async def test_fracture_width_kgd(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert result["avg_width"] > 0
     assert result["max_width"] > result["avg_width"]
     assert result["model_used"] == "KGD"

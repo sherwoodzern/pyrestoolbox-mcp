@@ -1,16 +1,18 @@
-"""Material Balance tools for FastMCP."""
+"""Material Balance tools for MCPServer."""
+
+from typing import Any
 
 import pyrestoolbox.matbal as matbal
-from fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from ..models.matbal_models import GasMatbalRequest, OilMatbalRequest
 
 
-def register_matbal_tools(mcp: FastMCP) -> None:
+def register_matbal_tools(mcp: MCPServer) -> None:
     """Register all material balance tools with the MCP server."""
 
     @mcp.tool()
-    def gas_material_balance(request: GasMatbalRequest) -> dict:
+    def gas_material_balance(request: GasMatbalRequest) -> dict[str, Any]:
         """Perform P/Z gas material balance for OGIP estimation.
 
         **RESERVE ESTIMATION TOOL** - Performs linear regression of P/Z vs cumulative
@@ -72,7 +74,7 @@ def register_matbal_tools(mcp: FastMCP) -> None:
         return response
 
     @mcp.tool()
-    def oil_material_balance(request: OilMatbalRequest) -> dict:
+    def oil_material_balance(request: OilMatbalRequest) -> dict[str, Any]:
         """Perform Havlena-Odeh oil material balance for OOIP estimation.
 
         **RESERVE ESTIMATION TOOL** - Computes original oil in place using the

@@ -1,8 +1,10 @@
-"""Decline Curve Analysis tools for FastMCP."""
+"""Decline Curve Analysis tools for MCPServer."""
+
+from typing import Any
 
 import numpy as np
 import pyrestoolbox.dca as dca
-from fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from ..models.dca_models import (
     FitDeclineRequest,
@@ -17,11 +19,11 @@ from ..models.dca_models import (
 )
 
 
-def register_dca_tools(mcp: FastMCP) -> None:
+def register_dca_tools(mcp: MCPServer) -> None:
     """Register all decline curve analysis tools with the MCP server."""
 
     @mcp.tool()
-    def fit_decline(request: FitDeclineRequest) -> dict:
+    def fit_decline(request: FitDeclineRequest) -> dict[str, Any]:
         """Fit a decline curve model to production rate vs time data.
 
         **PRODUCTION ANALYSIS TOOL** - Fits Arps (exponential, harmonic, hyperbolic) and
@@ -62,7 +64,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def fit_decline_cumulative(request: FitDeclineCumRequest) -> dict:
+    def fit_decline_cumulative(request: FitDeclineCumRequest) -> dict[str, Any]:
         """Fit a decline curve model to rate vs cumulative production data.
 
         **PRODUCTION ANALYSIS TOOL** - Eliminates time from the Arps equations to fit
@@ -96,7 +98,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def decline_forecast(request: DeclineForecastRequest) -> dict:
+    def decline_forecast(request: DeclineForecastRequest) -> dict[str, Any]:
         """Generate a production rate and cumulative forecast from decline parameters.
 
         **PRODUCTION FORECASTING TOOL** - Creates time-stepped forecasts from fitted
@@ -143,7 +145,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def arps_rate(request: ArpsRateRequest) -> dict:
+    def arps_rate(request: ArpsRateRequest) -> dict[str, Any]:
         """Calculate Arps decline rate at specified time(s).
 
         **DECLINE CURVE TOOL** - Computes production rate using Arps decline equation.
@@ -164,7 +166,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
         return {"rate": float(result), "units": "same as qi"}
 
     @mcp.tool()
-    def arps_cumulative(request: ArpsCumRequest) -> dict:
+    def arps_cumulative(request: ArpsCumRequest) -> dict[str, Any]:
         """Calculate Arps cumulative production at specified time(s).
 
         **DECLINE CURVE TOOL** - Computes cumulative production from Arps parameters.
@@ -184,7 +186,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
         return {"cumulative": float(result)}
 
     @mcp.tool()
-    def estimated_ultimate_recovery(request: EURRequest) -> dict:
+    def estimated_ultimate_recovery(request: EURRequest) -> dict[str, Any]:
         """Calculate Estimated Ultimate Recovery (EUR) for Arps decline.
 
         **RESERVE ESTIMATION TOOL** - Computes cumulative production when rate
@@ -202,7 +204,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
         return {"eur": float(result)}
 
     @mcp.tool()
-    def duong_rate(request: DuongRateRequest) -> dict:
+    def duong_rate(request: DuongRateRequest) -> dict[str, Any]:
         """Calculate Duong decline rate for unconventional reservoirs.
 
         **UNCONVENTIONAL DECLINE TOOL** - Duong model for tight oil/shale gas.
@@ -223,7 +225,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
         return {"rate": float(result)}
 
     @mcp.tool()
-    def fit_ratio(request: FitRatioRequest) -> dict:
+    def fit_ratio(request: FitRatioRequest) -> dict[str, Any]:
         """Fit a ratio model (GOR, WOR, CGR) to production data.
 
         **RATIO ANALYSIS TOOL** - Fits linear, exponential, power, or logistic models
@@ -254,7 +256,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def ratio_forecast(request: RatioForecastRequest) -> dict:
+    def ratio_forecast(request: RatioForecastRequest) -> dict[str, Any]:
         """Evaluate a fitted ratio model at given values.
 
         **RATIO FORECASTING TOOL** - Uses parameters from fit_ratio to predict

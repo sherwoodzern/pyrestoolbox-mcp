@@ -7,9 +7,9 @@
 **Power your AI assistants with industry-standard petroleum engineering calculations**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![Tests](https://img.shields.io/badge/tests-52%2F52%20passing-brightgreen.svg)](TEST_RESULTS.md)
-[![FastMCP](https://img.shields.io/badge/FastMCP-3.1+-purple.svg)](https://github.com/jlowin/fastmcp)
+[![MCP SDK](https://img.shields.io/badge/MCP_SDK-2.x-purple.svg)](https://github.com/modelcontextprotocol/python-sdk)
 [![Production Ready](https://img.shields.io/badge/production-ready-brightgreen.svg)](PRODUCTION_READY.md)
 
 [![Model Context Protocol](https://img.shields.io/badge/MCP-Compatible-green.svg)](https://modelcontextprotocol.io/)
@@ -62,7 +62,7 @@ Claude will execute the calculations using industry-standard correlations and re
 
 ### Built On
 - **[pyResToolbox](https://github.com/mwburgoyne/pyResToolbox)** by Mark Burgoyne - Comprehensive Python library for reservoir engineering calculations
-- **[FastMCP](https://github.com/jlowin/fastmcp)** - Modern Python framework for building MCP servers
+- **[MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)** - Official SDK for building MCP servers
 - **[Model Context Protocol](https://modelcontextprotocol.io/)** by Anthropic - Standard for AI-application integration
 
 ### Key Features
@@ -80,7 +80,7 @@ Claude will execute the calculations using industry-standard correlations and re
 
 ### Installation
 
-**Prerequisites:** Python 3.10+ (UV package manager recommended but optional)
+**Prerequisites:** Python 3.11+ (UV package manager recommended but optional)
 
 ```bash
 # 1. Clone the repository
@@ -124,8 +124,7 @@ Get-Command uv | Select-Object -ExpandProperty Source
         "run",
         "--directory",
         "/absolute/path/to/pyrestoolbox-mcp",
-        "fastmcp",
-        "run",
+        "python",
         "server.py"
       ]
     }
@@ -147,8 +146,7 @@ Get-Command uv | Select-Object -ExpandProperty Source
         "run",
         "--directory",
         "/Users/john/projects/pyrestoolbox-mcp",
-        "fastmcp",
-        "run",
+        "python",
         "server.py"
       ]
     }
@@ -166,8 +164,7 @@ Get-Command uv | Select-Object -ExpandProperty Source
         "run",
         "--directory",
         "/home/john/projects/pyrestoolbox-mcp",
-        "fastmcp",
-        "run",
+        "python",
         "server.py"
       ]
     }
@@ -185,8 +182,7 @@ Get-Command uv | Select-Object -ExpandProperty Source
         "run",
         "--directory",
         "C:\\Users\\john\\projects\\pyrestoolbox-mcp",
-        "fastmcp",
-        "run",
+        "python",
         "server.py"
       ]
     }
@@ -555,7 +551,7 @@ Access complete unit documentation anytime by asking Claude: *"What units does p
 ```
 pyrestoolbox-mcp/
 ├── src/pyrestoolbox_mcp/
-│   ├── server.py              # Main MCP server (FastMCP)
+│   ├── server.py              # Main MCP server
 │   ├── config.py              # Server configuration & constants
 │   ├── tools/                 # 108 MCP tool implementations
 │   │   ├── oil_tools.py       # 19 oil PVT tools
@@ -614,7 +610,7 @@ pyrestoolbox-mcp/
 
 ### How It Works
 
-1. **FastMCP Server** - Handles MCP protocol communication (STDIO, HTTP, SSE)
+1. **MCPServer** - Handles MCP protocol communication (STDIO, HTTP, SSE)
 2. **Pydantic Models** - Validate all inputs with descriptive error messages
 3. **Tool Layer** - 108 functions wrapping pyrestoolbox calculations
 4. **pyRestToolbox** - Performs actual reservoir engineering calculations
@@ -820,45 +816,23 @@ While this server is designed for Claude Desktop integration, you can also use i
 
 ```python
 import asyncio
-from fastmcp.client import InMemoryTransport
+from mcp import Client
 from pyrestoolbox_mcp import mcp
 
 async def calculate_pvt():
-    transport = InMemoryTransport(mcp)
-
-    async with transport.get_client() as client:
-        # Calculate bubble point
-        pb_result = await client.call_tool(
+    async with Client(mcp) as client:
+        # Every tool takes one argument named "request"
+        result = await client.call_tool(
             "oil_bubble_point",
-            {
-                "api": 35.0,
-                "degf": 180.0,
-                "rsb": 800.0,
-                "sg_g": 0.75,
-                "method": "VALMC"
-            }
+            {"request": {"api": 35.0, "degf": 180.0, "rsb": 800.0, "sg_g": 0.75, "method": "VALMC"}},
         )
-        pb = pb_result['value']
-        print(f"Bubble Point: {pb:.2f} psia")
+        # Failed calls do not raise, so check is_error
+        if result.is_error:
+            raise RuntimeError(result.content[0].text)
+        print(f"Bubble point: {result.structured_content['value']:.2f} psia")
 
-        # Calculate Rs at multiple pressures
-        rs_result = await client.call_tool(
-            "oil_solution_gor",
-            {
-                "api": 35.0,
-                "degf": 180.0,
-                "p": [1000, 2000, 3000, pb, 4000],
-                "sg_g": 0.75,
-                "pb": pb,
-                "rsb": 800.0,
-                "method": "VELAR"
-            }
-        )
-        print(f"Rs values: {rs_result['value']}")
-
-        # Access configuration resources
         methods = await client.read_resource("config://methods")
-        print(f"Available methods:\n{methods.content}")
+        print(methods.contents[0].text)
 
 asyncio.run(calculate_pvt())
 ```
@@ -867,7 +841,7 @@ asyncio.run(calculate_pvt())
 
 ```bash
 # Start HTTP server
-uv run fastmcp run server.py --transport http --port 8000
+uv run python server.py --transport http --port 8000
 
 # Or using Docker
 docker-compose --profile http up -d
@@ -892,7 +866,7 @@ Then connect using any MCP client or HTTP client supporting the MCP protocol.
 
 **UV sync fails**
 - Clear cache: `rm -rf .venv && make uv-install`
-- Check Python version: `python --version` (needs 3.10+)
+- Check Python version: `python --version` (needs 3.11+)
 
 ### Claude Desktop Integration
 
@@ -1011,8 +985,8 @@ See [LICENSE](LICENSE) for complete license text.
 | **Production** | ✅ Ready | All tools validated |
 | **Documentation** | ✅ Complete | README, examples, guides |
 | **License** | GPL-3.0 | Matches upstream |
-| **Python** | 3.10+ | Type hints throughout |
-| **Framework** | FastMCP 3.1+ | Modern MCP implementation |
+| **Python** | 3.11+ | Type hints throughout |
+| **Framework** | MCP Python SDK 2.x | Official MCP implementation |
 
 See [PRODUCTION_READY.md](PRODUCTION_READY.md) for detailed verification results.
 
@@ -1022,7 +996,7 @@ See [PRODUCTION_READY.md](PRODUCTION_READY.md) for detailed verification results
 - 108 production-ready tools (up from 47)
 - Dual unit support (Field + Metric)
 - New modules: DCA, Material Balance, Nodal Analysis, Geomechanics, Sensitivity, Recommend
-- FastMCP 3.x compatibility
+- MCP Python SDK 2.x compatibility
 - 52 pytest tests passing
 
 **v1.0.0** (2024-11-15) - Initial production release
@@ -1060,7 +1034,7 @@ We're exploring opportunities to contribute improvements back to [pyResToolbox](
 
 ### Core Dependencies
 - **[pyResToolbox](https://github.com/mwburgoyne/pyResToolbox)** - Reservoir engineering library by Mark Burgoyne
-- **[FastMCP](https://github.com/jlowin/fastmcp)** - Python framework for MCP servers
+- **[MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)** - Official SDK for MCP servers
 - **[Model Context Protocol](https://modelcontextprotocol.io/)** - MCP specification by Anthropic
 
 ### Similar MCP Servers
@@ -1078,7 +1052,7 @@ We're exploring opportunities to contribute improvements back to [pyResToolbox](
 This project wouldn't exist without:
 
 - **Mark Burgoyne** - Creator of [pyResToolbox](https://github.com/mwburgoyne/pyResToolbox), the foundation of this MCP server
-- **Marvin AI Team** - Developers of [FastMCP](https://github.com/jlowin/fastmcp) framework
+- **Model Context Protocol team** - Developers of the [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)
 - **Anthropic** - For Claude and the [Model Context Protocol](https://modelcontextprotocol.io/) specification
 - **The reservoir engineering community** - For developing and refining the correlations implemented in this project
 
@@ -1129,8 +1103,8 @@ For this MCP server:
 - See [pyResToolbox documentation](https://github.com/mwburgoyne/pyResToolbox)
 - Check [pyResToolbox issues](https://github.com/mwburgoyne/pyResToolbox/issues)
 
-**For FastMCP framework:**
-- See [FastMCP documentation](https://github.com/jlowin/fastmcp)
+**For the MCP Python SDK:**
+- See the [SDK documentation](https://py.sdk.modelcontextprotocol.io/v2/)
 
 **For Model Context Protocol:**
 - See [MCP specification](https://modelcontextprotocol.io/)

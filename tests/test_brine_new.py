@@ -3,7 +3,7 @@
 import pytest
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_soreide_whitson_vle(mcp_client):
     """Test Soreide-Whitson VLE brine calculation."""
     result = await mcp_client.call_tool(
@@ -18,7 +18,7 @@ async def test_soreide_whitson_vle(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "solution_gor_by_component" in result
     assert "solution_gor_total" in result
     assert result["solution_gor_total"] > 0
@@ -28,7 +28,7 @@ async def test_soreide_whitson_vle(mcp_client):
     assert result["method"] == "Soreide-Whitson (1992) VLE"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_brine_properties_with_metric(mcp_client):
     """Test brine properties with metric units."""
     result = await mcp_client.call_tool(
@@ -42,7 +42,7 @@ async def test_brine_properties_with_metric(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "formation_volume_factor" in result
     assert "density" in result
     assert "units" in result

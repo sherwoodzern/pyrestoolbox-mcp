@@ -5,7 +5,7 @@ salinities and dissolved gas conditions.
 """
 
 import asyncio
-from fastmcp.client import Client
+from mcp import Client
 from pyrestoolbox_mcp import mcp
 
 

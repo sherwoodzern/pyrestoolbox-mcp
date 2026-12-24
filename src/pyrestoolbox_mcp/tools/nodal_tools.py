@@ -1,8 +1,10 @@
-"""Nodal Analysis / VLP / IPR tools for FastMCP."""
+"""Nodal Analysis / VLP / IPR tools for MCPServer."""
+
+from typing import Any
 
 import numpy as np
 import pyrestoolbox.nodal as nodal
-from fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 import pyrestoolbox.simtools as simtools
 
@@ -65,11 +67,11 @@ def _build_reservoir(res_model: ReservoirModel):
     )
 
 
-def register_nodal_tools(mcp: FastMCP) -> None:
+def register_nodal_tools(mcp: MCPServer) -> None:
     """Register all nodal analysis tools with the MCP server."""
 
     @mcp.tool()
-    def flowing_bhp(request: FBHPRequest) -> dict:
+    def flowing_bhp(request: FBHPRequest) -> dict[str, Any]:
         """Calculate flowing bottom hole pressure using VLP correlations.
 
         **WELL PERFORMANCE TOOL** - Computes BHP from tubing head pressure, flow rates,
@@ -131,7 +133,7 @@ def register_nodal_tools(mcp: FastMCP) -> None:
         return {"fbhp": float(bhp), "units": unit}
 
     @mcp.tool()
-    def ipr_curve(request: IPRCurveRequest) -> dict:
+    def ipr_curve(request: IPRCurveRequest) -> dict[str, Any]:
         """Generate an Inflow Performance Relationship (IPR) curve.
 
         **WELL PERFORMANCE TOOL** - Computes the relationship between flowing BHP and
@@ -186,7 +188,7 @@ def register_nodal_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def outflow_curve(request: OutflowCurveRequest) -> dict:
+    def outflow_curve(request: OutflowCurveRequest) -> dict[str, Any]:
         """Generate a VLP outflow (tubing performance) curve.
 
         **WELL PERFORMANCE TOOL** - Computes BHP as a function of flow rate using
@@ -231,7 +233,7 @@ def register_nodal_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def operating_point(request: OperatingPointRequest) -> dict:
+    def operating_point(request: OperatingPointRequest) -> dict[str, Any]:
         """Find the VLP/IPR operating point (intersection of inflow and outflow curves).
 
         **WELL DELIVERABILITY TOOL** - Determines the stable operating rate and BHP
@@ -304,7 +306,7 @@ def register_nodal_tools(mcp: FastMCP) -> None:
         return response
 
     @mcp.tool()
-    def generate_vfp_prod_table(request: VFPProdRequest) -> dict:
+    def generate_vfp_prod_table(request: VFPProdRequest) -> dict[str, Any]:
         """Generate VFPPROD table for ECLIPSE/Intersect simulation.
 
         **VFP TABLE TOOL** - Creates production VFP (Vertical Flow Performance) tables
@@ -358,7 +360,7 @@ def register_nodal_tools(mcp: FastMCP) -> None:
         return response
 
     @mcp.tool()
-    def generate_vfp_inj_table(request: VFPInjRequest) -> dict:
+    def generate_vfp_inj_table(request: VFPInjRequest) -> dict[str, Any]:
         """Generate VFPINJ table for ECLIPSE/Intersect simulation.
 
         **VFP TABLE TOOL** - Creates injection VFP tables for use with VFPINJ keyword

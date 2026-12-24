@@ -1,8 +1,7 @@
-"""Main FastMCP Server for pyResToolbox."""
+"""Main MCP server for pyResToolbox."""
 
-from fastmcp import FastMCP
-
-from .config import SERVER_NAME
+from .app import ReservoirServer
+from .config import SERVER_NAME, SERVER_VERSION
 from .resources.config_resources import register_config_resources
 from .tools.oil_tools import register_oil_tools
 from .tools.gas_tools import register_gas_tools
@@ -18,9 +17,10 @@ from .tools.recommend_tools import register_recommend_tools
 from .tools.sensitivity_tools import register_sensitivity_tools
 from .tools.geomech_tools import register_geomech_tools
 
-# Initialize FastMCP server
-mcp = FastMCP(
+# Initialize MCP server
+mcp = ReservoirServer(
     name=SERVER_NAME,
+    version=SERVER_VERSION,
 )
 
 # Register resources

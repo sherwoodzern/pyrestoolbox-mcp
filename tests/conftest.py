@@ -1,8 +1,14 @@
 """Pytest configuration and fixtures for MCP server tests."""
 
 import pytest
-from fastmcp.client import Client
+from mcp import Client
 from pyrestoolbox_mcp import mcp
+
+
+@pytest.fixture
+def anyio_backend():
+    """Run async tests on asyncio only."""
+    return "asyncio"
 
 
 @pytest.fixture

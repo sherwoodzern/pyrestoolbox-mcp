@@ -3,7 +3,7 @@
 import pytest
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_recommend_gas_methods(mcp_client):
     """Test gas method recommendation."""
     result = await mcp_client.call_tool(
@@ -17,11 +17,11 @@ async def test_recommend_gas_methods(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "zmethod" in result or "cmethod" in result or "recommendations" in result
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_recommend_oil_methods(mcp_client):
     """Test oil method recommendation."""
     result = await mcp_client.call_tool(
@@ -34,5 +34,5 @@ async def test_recommend_oil_methods(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert isinstance(result, dict)

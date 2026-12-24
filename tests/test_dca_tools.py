@@ -3,7 +3,7 @@
 import pytest
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_arps_rate(mcp_client):
     """Test Arps decline rate calculation."""
     result = await mcp_client.call_tool(
@@ -17,13 +17,13 @@ async def test_arps_rate(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "rate" in result
     rates = result["rate"]
     assert len(rates) == 7
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_arps_cumulative(mcp_client):
     """Test Arps cumulative production calculation."""
     result = await mcp_client.call_tool(
@@ -37,14 +37,14 @@ async def test_arps_cumulative(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "cumulative" in result
     cum = result["cumulative"]
     assert len(cum) == 5
     assert cum[-1] > cum[0]
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_estimated_ultimate_recovery(mcp_client):
     """Test EUR calculation."""
     result = await mcp_client.call_tool(
@@ -58,12 +58,12 @@ async def test_estimated_ultimate_recovery(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "eur" in result
     assert result["eur"] > 0
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_fit_decline(mcp_client):
     """Test decline curve fitting."""
     result = await mcp_client.call_tool(
@@ -75,7 +75,7 @@ async def test_fit_decline(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "qi" in result
     assert "di" in result
     assert result["qi"] > 0

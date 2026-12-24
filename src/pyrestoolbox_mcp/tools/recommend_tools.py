@@ -1,7 +1,9 @@
-"""Method Recommendation tools for FastMCP."""
+"""Method Recommendation tools for MCPServer."""
+
+from typing import Any
 
 import pyrestoolbox.recommend as recommend
-from fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from ..models.recommend_models import (
     RecommendMethodsRequest,
@@ -11,7 +13,7 @@ from ..models.recommend_models import (
 )
 
 
-def _format_recommendation(rec) -> dict:
+def _format_recommendation(rec) -> dict[str, Any]:
     """Convert a MethodRecommendation to a dictionary."""
     return {
         "category": rec.category,
@@ -22,11 +24,11 @@ def _format_recommendation(rec) -> dict:
     }
 
 
-def register_recommend_tools(mcp: FastMCP) -> None:
+def register_recommend_tools(mcp: MCPServer) -> None:
     """Register all method recommendation tools with the MCP server."""
 
     @mcp.tool()
-    def recommend_methods(request: RecommendMethodsRequest) -> dict:
+    def recommend_methods(request: RecommendMethodsRequest) -> dict[str, Any]:
         """Recommend the best PVT and VLP correlations for given fluid properties.
 
         **METHOD SELECTION TOOL** - Analyzes gas composition, oil gravity, and well
@@ -60,7 +62,7 @@ def register_recommend_tools(mcp: FastMCP) -> None:
         return {key: _format_recommendation(rec) for key, rec in recs.items()}
 
     @mcp.tool()
-    def recommend_gas_methods(request: RecommendGasMethodsRequest) -> dict:
+    def recommend_gas_methods(request: RecommendGasMethodsRequest) -> dict[str, Any]:
         """Recommend Z-factor and critical property methods for a gas composition.
 
         **METHOD SELECTION TOOL** - Based on gas SG and contaminant content, recommends
@@ -82,7 +84,7 @@ def register_recommend_tools(mcp: FastMCP) -> None:
         return {key: _format_recommendation(rec) for key, rec in recs.items()}
 
     @mcp.tool()
-    def recommend_oil_methods(request: RecommendOilMethodsRequest) -> dict:
+    def recommend_oil_methods(request: RecommendOilMethodsRequest) -> dict[str, Any]:
         """Recommend oil PVT correlation methods based on API gravity.
 
         **METHOD SELECTION TOOL** - Returns recommendations for bubble point,
@@ -97,7 +99,7 @@ def register_recommend_tools(mcp: FastMCP) -> None:
         return {key: _format_recommendation(rec) for key, rec in recs.items()}
 
     @mcp.tool()
-    def recommend_vlp_method(request: RecommendVLPMethodRequest) -> dict:
+    def recommend_vlp_method(request: RecommendVLPMethodRequest) -> dict[str, Any]:
         """Recommend VLP multiphase flow correlation.
 
         **METHOD SELECTION TOOL** - Returns the best VLP method based on

@@ -46,7 +46,7 @@ Access the server at: `http://localhost:8001`
 docker-compose --profile stdio up -d
 
 # Interact with server
-docker exec -it pyrestoolbox-mcp-stdio fastmcp run server.py
+docker exec -it pyrestoolbox-mcp-stdio python server.py
 
 # Stop server
 docker-compose --profile stdio down
@@ -65,7 +65,7 @@ docker run -it pyrestoolbox-mcp:latest
 
 # Run with HTTP
 docker run -p 8000:8000 pyrestoolbox-mcp:latest \
-  fastmcp run server.py --transport http --host 0.0.0.0 --port 8000
+  python server.py --transport http --host 0.0.0.0 --port 8000
 ```
 
 ### Build with Docker Compose
@@ -257,7 +257,7 @@ services:
       - pyrestoolbox-mcp-http
 ```
 
-2. **Add authentication** using FastMCP auth providers
+2. **Add authentication** using the MCP SDK `auth` and `token_verifier` settings
 
 3. **Limit resource usage**:
 ```yaml
@@ -400,7 +400,7 @@ services:
     build: .
     volumes:
       - ./src:/app/src:ro
-    command: ["fastmcp", "run", "server.py", "--reload"]
+    command: ["python", "server.py"]
 ```
 
 ## Monitoring

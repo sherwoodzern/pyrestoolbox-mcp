@@ -1,8 +1,10 @@
-"""Brine property calculation tools for FastMCP."""
+"""Brine property calculation tools for MCPServer."""
+
+from typing import Any
 
 import numpy as np
 import pyrestoolbox.brine as brine
-from fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from ..models.brine_models import (
     BrinePropertiesRequest,
@@ -11,11 +13,11 @@ from ..models.brine_models import (
 )
 
 
-def register_brine_tools(mcp: FastMCP) -> None:
+def register_brine_tools(mcp: MCPServer) -> None:
     """Register all brine-related tools with the MCP server."""
 
     @mcp.tool()
-    def calculate_brine_properties(request: BrinePropertiesRequest) -> dict:
+    def calculate_brine_properties(request: BrinePropertiesRequest) -> dict[str, Any]:
         """Calculate properties of CH4 or CO2 saturated brine.
 
         **BRINE PVT TOOL** - Computes comprehensive brine properties including density,
@@ -160,7 +162,7 @@ def register_brine_tools(mcp: FastMCP) -> None:
         return response
 
     @mcp.tool()
-    def co2_brine_mutual_solubility(request: CO2BrineMixtureRequest) -> dict:
+    def co2_brine_mutual_solubility(request: CO2BrineMixtureRequest) -> dict[str, Any]:
         """Calculate CO2-brine mutual solubilities and properties.
 
         **CRITICAL CO2-BRINE SYSTEM TOOL** - Computes comprehensive properties for CO2-saturated
@@ -354,7 +356,7 @@ def register_brine_tools(mcp: FastMCP) -> None:
         return result
 
     @mcp.tool()
-    def soreide_whitson_vle(request: SoreideWhitsonRequest) -> dict:
+    def soreide_whitson_vle(request: SoreideWhitsonRequest) -> dict[str, Any]:
         """Calculate Soreide-Whitson VLE brine properties with hydrocarbon gas.
 
         **ADVANCED BRINE PVT TOOL** - Computes comprehensive brine properties using

@@ -38,16 +38,16 @@ pip install -e .
 
 ### Using uv (Recommended)
 
-### Option 1: Run with FastMCP CLI (Default - STDIO)
+### Option 1: Run with Python (Default - STDIO)
 ```bash
 make uv-server
 # Or manually:
-uv run fastmcp run server.py
+uv run python server.py
 ```
 
 ### Option 2: Run as HTTP Server
 ```bash
-uv run fastmcp run server.py --transport http --port 8000
+uv run python server.py --transport http --port 8000
 ```
 
 ### Option 3: Test the Server
@@ -59,16 +59,16 @@ uv run python test_server.py
 
 ### Using pip (Alternative)
 
-### Option 1: Run with FastMCP CLI (Default - STDIO)
+### Option 1: Run with Python (Default - STDIO)
 ```bash
 make server
 # Or manually:
-fastmcp run server.py
+python server.py
 ```
 
 ### Option 2: Run as HTTP Server
 ```bash
-fastmcp run server.py --transport http --port 8000
+python server.py --transport http --port 8000
 ```
 
 ### Option 3: Test the Server
@@ -96,8 +96,7 @@ python test_server.py
         "run",
         "--directory",
         "/Users/gabrielseabra/Local/Playground/pyResToolbox-main/pyrestoolbox-mcp",
-        "fastmcp",
-        "run",
+        "python",
         "server.py"
       ]
     }
@@ -110,9 +109,8 @@ python test_server.py
 {
   "mcpServers": {
     "pyrestoolbox": {
-      "command": "fastmcp",
+      "command": "python",
       "args": [
-        "run",
         "/Users/gabrielseabra/Local/Playground/pyResToolbox-main/pyrestoolbox-mcp/server.py"
       ]
     }
@@ -220,7 +218,7 @@ pytest tests/test_gas_tools.py
 ## Troubleshooting
 
 ### ImportError: cannot import name 'InMemoryTransport'
-The FastMCP API has changed. Use `test_server.py` instead of the examples for now.
+Some examples still use the old argument layout. Use `test_server.py` instead of the examples for now.
 
 ### Server not appearing in Claude Desktop
 1. Check that the path in `claude_desktop_config.json` is correct
@@ -246,4 +244,4 @@ All inputs must use Field Units:
 For issues:
 - MCP server: Create an issue in this repository
 - pyResToolbox calculations: See main pyResToolbox documentation
-- FastMCP framework: See FastMCP GitHub repository
+- MCP Python SDK: https://py.sdk.modelcontextprotocol.io/v2/
