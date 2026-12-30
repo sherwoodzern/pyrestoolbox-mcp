@@ -1,7 +1,7 @@
 ---
 name: pyrestoolbox-mcp
 description: >
-  Skill for using the pyResToolbox MCP Server — a 108-tool reservoir engineering
+  Skill for using the pyResToolbox MCP Server — a 109-tool reservoir engineering
   calculation suite exposed via the Model Context Protocol. Use this skill whenever
   the user asks about petroleum engineering calculations, PVT analysis, well
   performance, inflow performance relationships (IPR), reservoir simulation input
@@ -18,7 +18,7 @@ description: >
 # pyResToolbox MCP Server — Agent Usage Guide
 
 This skill teaches you how to effectively use the **pyResToolbox MCP Server**, which
-provides 108 production-ready reservoir engineering tools via the Model Context Protocol.
+provides 109 production-ready reservoir engineering tools via the Model Context Protocol.
 
 The server wraps the [pyResToolbox](https://github.com/mwburgoyne/pyResToolbox) Python
 library by Mark Burgoyne and is served through
@@ -416,6 +416,7 @@ The `rw` (wellbore radius) must be less than `re` (drainage radius) or validatio
 | Tool | Required Parameters | Key Options |
 |------|-------------------|-------------|
 | `fit_decline` | time[], rates[] | method="best" (default), t_start, t_end |
+| `compare_decline_fits` | time[], rates[] | t_start, t_end; returns qi, di, b, r_squared for exponential, harmonic and hyperbolic |
 | `fit_decline_cumulative` | cumulative_production[], rates[] | method="best", NO duong option |
 | `decline_forecast` | qi, t_end | di=0.0, b=0.0, method="hyperbolic", dt=1.0, q_min=0.0, uptime=1.0, a/m for Duong |
 | `arps_rate` | qi, di, b, t | — |
@@ -585,5 +586,5 @@ Common errors and fixes:
 
 ## References
 
-For the complete parameter reference of all 108 tools, read:
+For the complete parameter reference of all 109 tools, read:
 - `references/tools-reference.md` — Full tool signatures with every parameter, type, constraint, and default

@@ -4,16 +4,13 @@ from pydantic import BaseModel, Field, field_validator
 from typing import Literal, Union, List, Optional
 
 
-class FitDeclineRequest(BaseModel):
-    """Request model for decline curve fitting to rate vs time data."""
+class CompareDeclineFitsRequest(BaseModel):
+    """Request model for fitting every Arps model to rate vs time data."""
 
     time: List[float] = Field(
         ..., description="Time array (user-defined units, e.g. months or years)"
     )
     rates: List[float] = Field(..., description="Production rate array (must be > 0)")
-    method: Literal["exponential", "harmonic", "hyperbolic", "duong", "best"] = Field(
-        "best", description="Decline model to fit. 'best' tries all and returns highest R-squared"
-    )
     t_start: Optional[float] = Field(None, description="Start of fitting window (inclusive)")
     t_end: Optional[float] = Field(None, description="End of fitting window (inclusive)")
 
@@ -23,6 +20,14 @@ class FitDeclineRequest(BaseModel):
         if not all(r > 0 for r in v):
             raise ValueError("All rate values must be positive")
         return v
+
+
+class FitDeclineRequest(CompareDeclineFitsRequest):
+    """Request model for decline curve fitting to rate vs time data."""
+
+    method: Literal["exponential", "harmonic", "hyperbolic", "duong", "best"] = Field(
+        "best", description="Decline model to fit. 'best' tries all and returns highest R-squared"
+    )
 
 
 class FitDeclineCumRequest(BaseModel):

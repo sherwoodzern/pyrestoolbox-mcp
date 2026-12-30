@@ -20,7 +20,7 @@
 
 ---
 
-### 108 Production-Ready Tools | Field & Metric Units | Zero Configuration
+### 109 Production-Ready Tools | Field & Metric Units | Zero Configuration
 
 **PVT Analysis** • **Well Performance** • **Nodal Analysis** • **DCA** • **Material Balance** • **Simulation Support** • **Brine Properties** • **Geomechanics** • **Heterogeneity Analysis**
 
@@ -67,7 +67,7 @@ Claude will execute the calculations using industry-standard correlations and re
 
 ### Key Features
 
-- **108 Production-Ready Tools** - All tools tested and validated
+- **109 Production-Ready Tools** - All tools tested and validated
 - **Industry-Standard Correlations** - Standing, Valko-McCain, Velarde, DAK, Beggs-Robinson, Corey, LET, and more
 - **Dual Unit Support** - Field units (psia, °F, ft) and Metric units (barsa, °C, m)
 - **Array Support** - Calculate properties at multiple pressures simultaneously
@@ -92,8 +92,32 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 # 3. Setup and test
 make uv-install    # Creates venv and installs dependencies
-make uv-test       # Verifies all 108 tools work correctly
+make uv-test       # Verifies all 109 tools work correctly
 ```
+
+### Start the Server
+
+The server is built on `MCPServer` from the official MCP Python SDK. Start it with the `pyrestoolbox-mcp` command:
+
+```bash
+# STDIO (default) - for Claude Desktop and other local clients
+uv run pyrestoolbox-mcp
+
+# Streamable HTTP - serves http://127.0.0.1:8000/mcp
+uv run pyrestoolbox-mcp --transport http --port 8000
+
+# SSE (legacy clients)
+uv run pyrestoolbox-mcp --transport sse --port 8000
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--transport` | `stdio` | `stdio`, `http` (streamable HTTP) or `sse` |
+| `--host` | `127.0.0.1` | Bind address, `http` and `sse` only. Use `0.0.0.0` to accept remote connections |
+| `--port` | `8000` | Port, `http` and `sse` only |
+| `--debug` | off | Log decline curve calculation details (fitted `qi`/`di`, forecast steps) to stderr |
+
+`uv run python server.py`, `uv run python -m pyrestoolbox_mcp` and `make uv-server` start the same server and accept the same options. A STDIO server waits silently for a client on stdin; stop it with Ctrl+C.
 
 ### Connect to Claude Desktop
 
@@ -196,7 +220,7 @@ Get-Command uv | Select-Object -ExpandProperty Source
 
 ### Add the AI Skill (Recommended)
 
-The `SKILL/` folder in this repository contains a pre-built skill that teaches your AI assistant exactly how to use all 108 tools — correct parameter names, valid method codes, validation constraints, and multi-step workflows.
+The `SKILL/` folder in this repository contains a pre-built skill that teaches your AI assistant exactly how to use all 109 tools — correct parameter names, valid method codes, validation constraints, and multi-step workflows.
 
 **What's included:**
 
@@ -204,7 +228,7 @@ The `SKILL/` folder in this repository contains a pre-built skill that teaches y
 |------|---------|
 | `SKILL/pyrestoolbox-mcp.skill` | Ready-to-install skill bundle (zip format) |
 | `SKILL/SKILL.md` | Skill definition with YAML front-matter trigger conditions |
-| `SKILL/tools-reference.md` | Complete parameter reference for all 108 tools |
+| `SKILL/tools-reference.md` | Complete parameter reference for all 109 tools |
 
 **Installation (Claude Code):**
 
@@ -553,13 +577,13 @@ pyrestoolbox-mcp/
 ├── src/pyrestoolbox_mcp/
 │   ├── server.py              # Main MCP server
 │   ├── config.py              # Server configuration & constants
-│   ├── tools/                 # 108 MCP tool implementations
+│   ├── tools/                 # 109 MCP tool implementations
 │   │   ├── oil_tools.py       # 19 oil PVT tools
 │   │   ├── gas_tools.py       # 15 gas PVT tools
 │   │   ├── inflow_tools.py    # 4 well performance tools
 │   │   ├── simtools_tools.py  # 11 simulation support tools
 │   │   ├── nodal_tools.py     # 6 nodal analysis / VLP tools
-│   │   ├── dca_tools.py       # 9 decline curve analysis tools
+│   │   ├── dca_tools.py       # 10 decline curve analysis tools
 │   │   ├── matbal_tools.py    # 2 material balance tools
 │   │   ├── brine_tools.py     # 3 brine property tools
 │   │   ├── geomech_tools.py   # 27 geomechanics tools
@@ -612,7 +636,7 @@ pyrestoolbox-mcp/
 
 1. **MCPServer** - Handles MCP protocol communication (STDIO, HTTP, SSE)
 2. **Pydantic Models** - Validate all inputs with descriptive error messages
-3. **Tool Layer** - 108 functions wrapping pyrestoolbox calculations
+3. **Tool Layer** - 109 functions wrapping pyrestoolbox calculations
 4. **pyRestToolbox** - Performs actual reservoir engineering calculations
 5. **Type Conversion** - Handles numpy/pandas/mpmath serialization for JSON
 
@@ -625,7 +649,7 @@ pyrestoolbox-mcp/
 | Inflow | 4 | Oil/gas rates for radial/linear flow, IPR generation |
 | Simulation | 11 | Relative permeability (Corey, LET, Jerauld), aquifer functions, flash, PVTW, black oil OG |
 | Nodal / VLP | 6 | Flowing BHP, IPR/VLP curves, operating point, VFPPROD/VFPINJ tables |
-| DCA | 9 | Arps decline, forecasting, EUR, Duong, ratio analysis |
+| DCA | 10 | Arps decline, model comparison, forecasting, EUR, Duong, ratio analysis |
 | Material Balance | 2 | Gas P/Z and oil Havlena-Odeh OOIP/OGIP estimation |
 | Brine | 3 | CH₄ and CO₂ saturated brine, Soreide-Whitson VLE |
 | Geomechanics | 27 | Stress, pore pressure, fracture gradient, wellbore stability, sand production |
@@ -654,8 +678,8 @@ This MCP server wraps **pyResToolbox v3.0.4**. The following table shows coverag
 | **Metric unit support** | **Full** | `metric: true` flag on all tools using Eclipse METRIC conventions |
 | **Simulation tables (PVDO/PVDG/PVTO/PVTW)** | **Full** | `generate_black_oil_table_og`, `generate_pvtw_table`, `black_oil_table` tools |
 | **Rel perm fitting (Corey, LET, Jerauld)** | **Full** | `fit_relative_permeability`, `fit_relative_permeability_best`, `evaluate_jerauld`, `check_let_physical` tools |
-| **Input validation & proper exceptions** | **Full** | Pydantic models with field constraints on all 108 tools |
-| **DCA (Arps, Duong, ratio analysis)** | **Full** | 9 DCA tools covering all decline types |
+| **Input validation & proper exceptions** | **Full** | Pydantic models with field constraints on all 109 tools |
+| **DCA (Arps, Duong, ratio analysis)** | **Full** | 10 DCA tools covering all decline types |
 | **Material Balance (gas P/Z, oil Havlena-Odeh)** | **Full** | `gas_material_balance`, `oil_material_balance` tools |
 
 ### Functions Not Exposed as MCP Tools
@@ -679,7 +703,7 @@ Some pyResToolbox functions are used internally but not exposed as standalone MC
 ### Running Tests
 
 ```bash
-# Quick validation (all 108 tools)
+# Quick validation (all 109 tools)
 make uv-test
 # or
 uv run python test_tools.py
@@ -841,13 +865,13 @@ asyncio.run(calculate_pvt())
 
 ```bash
 # Start HTTP server
-uv run python server.py --transport http --port 8000
+uv run pyrestoolbox-mcp --transport http --port 8000
 
 # Or using Docker
 docker-compose --profile http up -d
 ```
 
-Then connect using any MCP client or HTTP client supporting the MCP protocol.
+Then point any MCP client at `http://127.0.0.1:8000/mcp`. See [Start the Server](#start-the-server) for all options.
 
 ---
 
@@ -945,7 +969,7 @@ Contributions are welcome! This project follows the GPL-3.0 license of the upstr
 git clone https://github.com/gabrielserrao/pyrestoolbox-mcp.git
 cd pyrestoolbox-mcp
 make uv-install
-uv run python test_tools.py  # Verify all 108 tools pass
+uv run python test_tools.py  # Verify all 109 tools pass
 ```
 
 ### Guidelines

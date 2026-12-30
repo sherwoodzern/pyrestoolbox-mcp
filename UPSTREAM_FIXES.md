@@ -54,7 +54,7 @@ else:
 
 ## 3. NumPy/mpmath Object Serialization
 
-**Issue:** Many pyResToolbox functions return `numpy.ndarray`, `numpy.float64`, `numpy.int64`, or `mpmath` objects that are not JSON-serializable. The FastMCP framework requires plain Python types in tool return values.
+**Issue:** Many pyResToolbox functions return `numpy.ndarray`, `numpy.float64`, `numpy.int64`, or `mpmath` objects that are not JSON-serializable. The MCP SDK requires plain Python types in tool return values.
 
 **Affected functions:** Most functions that return arrays or use numpy internally.
 

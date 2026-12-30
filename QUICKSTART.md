@@ -49,6 +49,12 @@ uv run python server.py
 ```bash
 uv run python server.py --transport http --port 8000
 ```
+The MCP endpoint is `http://127.0.0.1:8000/mcp`. Add `--host 0.0.0.0` to accept remote connections, or use `--transport sse` for legacy SSE clients.
+
+The installed `pyrestoolbox-mcp` command and `python -m pyrestoolbox_mcp` take the same options:
+```bash
+uv run pyrestoolbox-mcp --transport http --port 8000
+```
 
 ### Option 3: Test the Server
 ```bash
@@ -217,7 +223,7 @@ pytest tests/test_gas_tools.py
 
 ## Troubleshooting
 
-### ImportError: cannot import name 'InMemoryTransport'
+### Examples fail to run
 Some examples still use the old argument layout. Use `test_server.py` instead of the examples for now.
 
 ### Server not appearing in Claude Desktop
