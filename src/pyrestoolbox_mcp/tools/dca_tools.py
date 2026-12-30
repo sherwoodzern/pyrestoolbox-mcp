@@ -1,10 +1,15 @@
-"""Decline Curve Analysis tools for FastMCP."""
+"""Decline Curve Analysis tools for MCPServer."""
+
+import logging
+from typing import Any
 
 import numpy as np
 import pyrestoolbox.dca as dca
-from fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
+from pyrestoolbox.shared_fns import ransac_linreg
 
 from ..models.dca_models import (
+    CompareDeclineFitsRequest,
     FitDeclineRequest,
     FitDeclineCumRequest,
     DeclineForecastRequest,
@@ -16,12 +21,182 @@ from ..models.dca_models import (
     RatioForecastRequest,
 )
 
+log = logging.getLogger(__name__)
+log.addHandler(logging.StreamHandler())  # plain stderr lines; the SDK handler wraps tables
+log.propagate = False  # level is inherited: DEBUG only when the server runs with --debug
 
-def register_dca_tools(mcp: FastMCP) -> None:
+
+def _forecast_equations(method: str, b: float) -> tuple[str, str]:
+    """Return the rate and cumulative equations pyrestoolbox uses for a forecast."""
+    if method == "duong":
+        return (
+            "q = qi * t^-m * exp(a/(1-m) * (t^(1-m) - 1))",
+            "Qcum = (qi/a) * exp(a/(1-m) * (t^(1-m) - 1))",
+        )
+    if b == 0:
+        return "q = qi * exp(-di*t)", "Qcum = (qi/di) * (1 - exp(-di*t))"
+    if b == 1:
+        return "q = qi / (1 + di*t)", "Qcum = (qi/di) * ln(1 + di*t)"
+    return (
+        "q = qi / (1 + b*di*t)^(1/b)",
+        "Qcum = qi/((1-b)*di) * (1 - (1 + b*di*t)^(1-1/b))",
+    )
+
+
+def _log_forecast(request: DeclineForecastRequest, fc: Any, volume: np.ndarray) -> None:
+    """Log the inputs, equations and per-step values behind a forecast."""
+    rate_eq, cum_eq = _forecast_equations(request.method, request.b)
+    log.debug(
+        f"decline_forecast inputs: method={request.method}, qi={request.qi}, di={request.di}, "
+        f"b={request.b}, a={request.a}, m={request.m}, t_end={request.t_end}, dt={request.dt}, "
+        f"q_min={request.q_min}, uptime={request.uptime}"
+    )
+    log.debug(f"decline_forecast capacity rate: {rate_eq}")
+    log.debug(f"decline_forecast cumulative:    {cum_eq}, then multiplied by uptime")
+    log.debug("decline_forecast rate = capacity rate * uptime; volume = Qcum[i] - Qcum[i-1]")
+    log.debug(f"{'t':>10} {'capacity_rate':>16} {'rate':>16} {'volume':>16} {'cumulative':>16}")
+    for t, q, vol, cum in zip(fc.t, fc.q, volume, fc.Qcum):
+        log.debug(f"{t:>10.4g} {q / request.uptime:>16.6g} {q:>16.6g} {vol:>16.6g} {cum:>16.6g}")
+
+    planned_steps = len(np.arange(request.dt, request.t_end + request.dt / 2, request.dt))
+    if len(fc.t) < planned_steps:
+        log.debug(
+            f"decline_forecast stopped at t={fc.t[-1]:g} of {request.t_end:g}: "
+            f"rate fell below q_min={request.q_min}"
+        )
+    log.debug(f"decline_forecast EUR = last cumulative = {fc.eur:.6g}")
+
+# Per Arps model: the straight line y = intercept + slope*t that is regressed,
+# and how qi follows from its intercept.
+_QI_FROM_LINE = {
+    "exponential": ("ln(q)", "qi = exp(intercept)", lambda q, b: np.log(q), lambda c, b: np.exp(c)),
+    "harmonic": ("1/q", "qi = 1/intercept", lambda q, b: 1.0 / q, lambda c, b: 1.0 / c),
+    "hyperbolic": ("q^-b", "qi = intercept^(-1/b)", lambda q, b: q**-b, lambda c, b: c ** (-1.0 / b)),
+}
+
+# How di follows from the same line's slope and intercept.
+_DI_FROM_LINE = {
+    "exponential": ("di = -slope", lambda slope, c, b: -slope),
+    "harmonic": ("di = slope/intercept", lambda slope, c, b: slope / c),
+    "hyperbolic": ("di = slope/(intercept*b)", lambda slope, c, b: slope / (c * b)),
+}
+
+
+def _log_qi(request: CompareDeclineFitsRequest, result: Any) -> None:
+    """Log how qi was derived, by repeating the library's regression for the fitted model."""
+    t = np.asarray(request.time, dtype=float)
+    q = np.asarray(request.rates, dtype=float)
+    if request.t_start is not None or request.t_end is not None:
+        t_start = -np.inf if request.t_start is None else request.t_start
+        t_end = np.inf if request.t_end is None else request.t_end
+        keep = (t >= t_start) & (t <= t_end)
+        log.debug(
+            f"fit_decline qi: window t_start={request.t_start}, t_end={request.t_end} keeps "
+            f"{keep.sum()} of {t.size} points; time shifted by -{t[keep][0]:g} so the window starts at t=0"
+        )
+        t, q = t[keep], q[keep]
+        t = t - t[0]
+
+    if result.method == "duong":
+        fitted = t > 0
+        log.debug(
+            f"fit_decline qi: duong is fitted by non-linear least squares on the {fitted.sum()} points "
+            f"with t > 0; qi starts at the first of those rates ({q[fitted][0]:g}) and is "
+            f"adjusted with a and m to qi={result.qi:.6g} (the rate at t=1)"
+        )
+        return
+
+    y_name, qi_formula, to_y, to_qi = _QI_FROM_LINE[result.method]
+    y = to_y(q, result.b)
+    slope, intercept, inlier = ransac_linreg(t, y)
+    log.debug(
+        f"fit_decline qi: {result.method} (b={result.b:g}) regresses y = {y_name} against t "
+        f"as y = intercept + slope*t; {qi_formula}"
+    )
+    log.debug(f"{'t':>10} {'q':>14} {'y=' + y_name:>14} {'line':>14} {'used':>8}")
+    for ti, qi_obs, yi, used in zip(t, q, y, inlier):
+        log.debug(
+            f"{ti:>10.4g} {qi_obs:>14.6g} {yi:>14.6g} {intercept + slope * ti:>14.6g} "
+            f"{'yes' if used else 'outlier':>8}"
+        )
+    log.debug(
+        f"fit_decline qi: {inlier.sum()} of {t.size} points used; "
+        f"intercept={intercept:.6g}, slope={slope:.6g}"
+    )
+    log.debug(
+        f"fit_decline qi: {qi_formula} = {to_qi(intercept, result.b):.6g} "
+        f"(library returned qi={result.qi:.6g})"
+    )
+    di_formula, to_di = _DI_FROM_LINE[result.method]
+    log.debug(
+        f"fit_decline di: {di_formula} = {to_di(slope, intercept, result.b):.6g} "
+        f"(library returned di={result.di:.6g})"
+    )
+
+def _log_qi_cum(request: FitDeclineCumRequest, result: Any) -> None:
+    """Log how qi was derived from rate-vs-cumulative data, by repeating the library's regression."""
+    cum = np.asarray(request.cumulative_production, dtype=float)
+    q = np.asarray(request.rates, dtype=float)
+    if request.np_start is not None or request.np_end is not None:
+        np_start = -np.inf if request.np_start is None else request.np_start
+        np_end = np.inf if request.np_end is None else request.np_end
+        keep = (cum >= np_start) & (cum <= np_end)
+        log.debug(
+            f"fit_decline_cumulative qi: window np_start={request.np_start}, np_end={request.np_end} "
+            f"keeps {keep.sum()} of {cum.size} points; cumulative shifted by -{cum[keep][0]:g} "
+            f"so the window starts at Np=0"
+        )
+        cum, q = cum[keep], q[keep]
+        cum = cum - cum[0]
+
+    b = result.b
+    if result.method == "exponential":
+        x_name, y_name, x, y = "Np", "q", cum, q
+        qi_formula, di_formula = "qi = intercept", "di = -slope"
+    elif result.method == "harmonic":
+        x_name, y_name, x, y = "Np", "ln(q)", cum, np.log(q)
+        qi_formula, di_formula = "qi = exp(intercept)", "di = -slope*qi"
+    else:
+        x_name, y_name, x, y = "q^(1-b)", "Np", q ** (1.0 - b), cum
+        qi_formula, di_formula = "qi = (-intercept/slope)^(1/(1-b))", "di = qi/((1-b)*intercept)"
+
+    slope, intercept, inlier = ransac_linreg(x, y)
+    if result.method == "exponential":
+        qi, di = intercept, -slope
+    elif result.method == "harmonic":
+        qi = np.exp(intercept)
+        di = -slope * qi
+    else:
+        qi = (-intercept / slope) ** (1.0 / (1.0 - b))
+        di = qi / ((1.0 - b) * intercept)
+
+    log.debug(
+        f"fit_decline_cumulative qi: {result.method} (b={b:g}) regresses y = {y_name} against "
+        f"x = {x_name} as y = intercept + slope*x; {qi_formula}"
+    )
+    log.debug(f"{'Np':>14} {'q':>14} {'x=' + x_name:>14} {'y=' + y_name:>14} {'line':>14} {'used':>8}")
+    for cum_i, q_i, x_i, y_i, used in zip(cum, q, x, y, inlier):
+        log.debug(
+            f"{cum_i:>14.6g} {q_i:>14.6g} {x_i:>14.6g} {y_i:>14.6g} "
+            f"{intercept + slope * x_i:>14.6g} {'yes' if used else 'outlier':>8}"
+        )
+    log.debug(
+        f"fit_decline_cumulative qi: {inlier.sum()} of {cum.size} points used; "
+        f"intercept={intercept:.6g}, slope={slope:.6g}"
+    )
+    log.debug(
+        f"fit_decline_cumulative qi: {qi_formula} = {qi:.6g} (library returned qi={result.qi:.6g})"
+    )
+    log.debug(
+        f"fit_decline_cumulative di: {di_formula} = {di:.6g} (library returned di={result.di:.6g})"
+    )
+
+
+def register_dca_tools(mcp: MCPServer) -> None:
     """Register all decline curve analysis tools with the MCP server."""
 
     @mcp.tool()
-    def fit_decline(request: FitDeclineRequest) -> dict:
+    def fit_decline(request: FitDeclineRequest) -> dict[str, Any]:
         """Fit a decline curve model to production rate vs time data.
 
         **PRODUCTION ANALYSIS TOOL** - Fits Arps (exponential, harmonic, hyperbolic) and
@@ -51,6 +226,12 @@ def register_dca_tools(mcp: FastMCP) -> None:
             t_start=request.t_start,
             t_end=request.t_end,
         )
+        log.debug(
+            f"fit_decline: method={result.method}, qi={result.qi}, di={result.di}, "
+            f"b={result.b}, r_squared={result.r_squared}"
+        )
+        if log.isEnabledFor(logging.DEBUG):
+            _log_qi(request, result)
         return {
             "method": result.method,
             "qi": float(result.qi),
@@ -62,7 +243,66 @@ def register_dca_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def fit_decline_cumulative(request: FitDeclineCumRequest) -> dict:
+    def compare_decline_fits(request: CompareDeclineFitsRequest) -> dict[str, Any]:
+        """Fit exponential, harmonic and hyperbolic decline to the same data, side by side.
+
+        **PRODUCTION ANALYSIS TOOL** - Runs the three Arps fits on one set of rate vs time
+        data so their parameters and fit quality can be compared before choosing a model.
+
+        **Parameters:**
+        - **time** (list[float], required): Time array (user-defined units, e.g. months).
+        - **rates** (list[float], required): Production rate array. All values must be > 0.
+        - **t_start** (float, optional): Start of fitting window (inclusive).
+        - **t_end** (float, optional): End of fitting window (inclusive).
+
+        **Returns:** `fits`, one entry per model with method, qi, di, b and r_squared (or
+        `error` if that model could not be fitted), and `highest_r_squared`, the method
+        with the best R-squared.
+
+        **Reading the result:** hyperbolic has an extra free parameter (b), so it usually
+        has the highest R-squared, often by a small margin. A fitted b near 0.05 means the
+        well is effectively exponential; near 0.95, effectively harmonic.
+
+        **Example:**
+        ```json
+        {"time": [1,2,3,6,12,18,24,36], "rates": [1000,800,650,400,200,130,90,50]}
+        ```
+        """
+        fits = []
+        for method in ("exponential", "harmonic", "hyperbolic"):
+            try:
+                result = dca.fit_decline(
+                    t=request.time,
+                    q=request.rates,
+                    method=method,
+                    t_start=request.t_start,
+                    t_end=request.t_end,
+                )
+            except RuntimeError as exc:  # raised when this model cannot describe the data
+                log.debug(f"compare_decline_fits: {method} failed: {exc}")
+                fits.append({"method": method, "error": str(exc)})
+                continue
+            log.debug(
+                f"compare_decline_fits: method={method}, qi={result.qi}, di={result.di}, "
+                f"b={result.b}, r_squared={result.r_squared}"
+            )
+            if log.isEnabledFor(logging.DEBUG):
+                _log_qi(request, result)
+            fits.append(
+                {
+                    "method": method,
+                    "qi": float(result.qi),
+                    "di": float(result.di),
+                    "b": float(result.b),
+                    "r_squared": float(result.r_squared),
+                }
+            )
+        fitted = [f for f in fits if "error" not in f]
+        best = max(fitted, key=lambda f: f["r_squared"])["method"] if fitted else None
+        return {"fits": fits, "highest_r_squared": best}
+
+    @mcp.tool()
+    def fit_decline_cumulative(request: FitDeclineCumRequest) -> dict[str, Any]:
         """Fit a decline curve model to rate vs cumulative production data.
 
         **PRODUCTION ANALYSIS TOOL** - Eliminates time from the Arps equations to fit
@@ -87,6 +327,12 @@ def register_dca_tools(mcp: FastMCP) -> None:
             Np_start=request.np_start,
             Np_end=request.np_end,
         )
+        log.debug(
+            f"fit_decline_cumulative: method={result.method}, qi={result.qi}, di={result.di}, "
+            f"b={result.b}, r_squared={result.r_squared}"
+        )
+        if log.isEnabledFor(logging.DEBUG):
+            _log_qi_cum(request, result)
         return {
             "method": result.method,
             "qi": float(result.qi),
@@ -96,7 +342,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def decline_forecast(request: DeclineForecastRequest) -> dict:
+    def decline_forecast(request: DeclineForecastRequest) -> dict[str, Any]:
         """Generate a production rate and cumulative forecast from decline parameters.
 
         **PRODUCTION FORECASTING TOOL** - Creates time-stepped forecasts from fitted
@@ -114,20 +360,18 @@ def register_dca_tools(mcp: FastMCP) -> None:
         - **a** (float, optional): Duong 'a' parameter (required for Duong method).
         - **m** (float, optional): Duong 'm' parameter (required for Duong method).
 
-        **Returns:** Time array, rate array, cumulative array, and EUR.
+        **Returns:** Time array, rate array, volume array (production in each time
+        step, e.g. monthly volumes when dt is one month), cumulative array, and EUR.
         """
-        # Build DeclineResult-like object
-        dr = dca.DeclineResult()
-        dr.method = request.method
-        dr.qi = request.qi
-        dr.di = request.di
-        dr.b = request.b
-        dr.a = request.a if request.a is not None else 0
-        dr.m = request.m if request.m is not None else 0
-        dr.r_squared = 0
-        dr.uptime_history = None
-        dr.uptime_mean = request.uptime
-
+        dr = dca.DeclineResult(
+            method=request.method,
+            qi=request.qi,
+            di=request.di,
+            b=request.b,
+            a=request.a or 0.0,
+            m=request.m or 0.0,
+            uptime_mean=request.uptime,
+        )
         fc = dca.forecast(
             result=dr,
             t_end=request.t_end,
@@ -135,15 +379,19 @@ def register_dca_tools(mcp: FastMCP) -> None:
             q_min=request.q_min,
             uptime=request.uptime,
         )
+        volume = np.diff(fc.Qcum, prepend=0.0)
+        if log.isEnabledFor(logging.DEBUG):
+            _log_forecast(request, fc, volume)
         return {
             "time": fc.t.tolist(),
             "rate": fc.q.tolist(),
+            "volume": volume.tolist(),
             "cumulative": fc.Qcum.tolist(),
             "eur": float(fc.eur),
         }
 
     @mcp.tool()
-    def arps_rate(request: ArpsRateRequest) -> dict:
+    def arps_rate(request: ArpsRateRequest) -> dict[str, Any]:
         """Calculate Arps decline rate at specified time(s).
 
         **DECLINE CURVE TOOL** - Computes production rate using Arps decline equation.
@@ -159,12 +407,14 @@ def register_dca_tools(mcp: FastMCP) -> None:
         """
         t = np.array(request.t) if isinstance(request.t, list) else request.t
         result = dca.arps_rate(qi=request.qi, di=request.di, b=request.b, t=t)
+        log.debug(f"arps_rate: Calculated Arps decline rate: {result}")
         if isinstance(result, np.ndarray):
+            log.debug(f"arps_rate: Result is an array of length {len(result)}")
             return {"rate": result.tolist(), "units": "same as qi"}
         return {"rate": float(result), "units": "same as qi"}
 
     @mcp.tool()
-    def arps_cumulative(request: ArpsCumRequest) -> dict:
+    def arps_cumulative(request: ArpsCumRequest) -> dict[str, Any]:
         """Calculate Arps cumulative production at specified time(s).
 
         **DECLINE CURVE TOOL** - Computes cumulative production from Arps parameters.
@@ -179,12 +429,14 @@ def register_dca_tools(mcp: FastMCP) -> None:
         """
         t = np.array(request.t) if isinstance(request.t, list) else request.t
         result = dca.arps_cum(qi=request.qi, di=request.di, b=request.b, t=t)
+        log.debug(f"arps_cumulative: Calculated Arps cumulative production: {result}")
         if isinstance(result, np.ndarray):
+            log.debug(f"arps_cumulative: Result is an array of length {len(result)}")
             return {"cumulative": result.tolist()}
         return {"cumulative": float(result)}
 
     @mcp.tool()
-    def estimated_ultimate_recovery(request: EURRequest) -> dict:
+    def estimated_ultimate_recovery(request: EURRequest) -> dict[str, Any]:
         """Calculate Estimated Ultimate Recovery (EUR) for Arps decline.
 
         **RESERVE ESTIMATION TOOL** - Computes cumulative production when rate
@@ -202,7 +454,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
         return {"eur": float(result)}
 
     @mcp.tool()
-    def duong_rate(request: DuongRateRequest) -> dict:
+    def duong_rate(request: DuongRateRequest) -> dict[str, Any]:
         """Calculate Duong decline rate for unconventional reservoirs.
 
         **UNCONVENTIONAL DECLINE TOOL** - Duong model for tight oil/shale gas.
@@ -223,7 +475,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
         return {"rate": float(result)}
 
     @mcp.tool()
-    def fit_ratio(request: FitRatioRequest) -> dict:
+    def fit_ratio(request: FitRatioRequest) -> dict[str, Any]:
         """Fit a ratio model (GOR, WOR, CGR) to production data.
 
         **RATIO ANALYSIS TOOL** - Fits linear, exponential, power, or logistic models
@@ -254,7 +506,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def ratio_forecast(request: RatioForecastRequest) -> dict:
+    def ratio_forecast(request: RatioForecastRequest) -> dict[str, Any]:
         """Evaluate a fitted ratio model at given values.
 
         **RATIO FORECASTING TOOL** - Uses parameters from fit_ratio to predict

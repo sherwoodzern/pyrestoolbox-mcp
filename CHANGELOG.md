@@ -194,6 +194,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `compare_decline_fits` tool: fits exponential, harmonic and hyperbolic decline to the same data and returns qi, di, b and R-squared for each
+- `--debug` option: logs decline curve calculation details (fitted qi/di, forecast steps) to stderr
+
+### Changed
+- Replaced the deprecated FastMCP framework with `MCPServer` from the official MCP Python SDK (`mcp>=2,<3`)
+- Server is started with `pyrestoolbox-mcp`, `python -m pyrestoolbox_mcp` or `python server.py` instead of `fastmcp run server.py`
+- `--transport http` now serves streamable HTTP at `/mcp`
+- Clients use `mcp.Client`; results are read from `result.structured_content` and failures from `result.is_error`
+- Minimum Python raised from 3.10 to 3.11
+- Tests run on anyio instead of pytest-asyncio
+
 ### Planned
 - Additional example workflows
 - Performance optimization

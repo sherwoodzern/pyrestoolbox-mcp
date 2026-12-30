@@ -1,6 +1,6 @@
 # pyResToolbox MCP — Complete Tool Reference
 
-All 108 tools with exact parameter names, types, constraints, defaults, and descriptions.
+All 109 tools with exact parameter names, types, constraints, defaults, and descriptions.
 Generated from source code at https://github.com/gabrielserrao/pyrestoolbox-mcp
 
 ---
@@ -59,6 +59,16 @@ Fit a decline curve model to production rate vs time data.
 | `t_start` | float | None |  | Start of fitting window (inclusive) |
 | `t_end` | float | None |  | End of fitting window (inclusive) |
 
+### `compare_decline_fits`
+Fit exponential, harmonic and hyperbolic decline to the same data, side by side.
+
+| Parameter | Type | Default | Constraint | Description |
+|-----------|------|---------|------------|-------------|
+| `time` | float or List[float] | **required** |  | Time array (user-defined units, e.g. months or years) |
+| `rates` | float or List[float] | **required** |  | Production rate array (must be > 0) |
+| `t_start` | float | None |  | Start of fitting window (inclusive) |
+| `t_end` | float | None |  | End of fitting window (inclusive) |
+
 ### `fit_decline_cumulative`
 Fit a decline curve model to rate vs cumulative production data.
 
@@ -86,6 +96,8 @@ Generate a production rate and cumulative forecast from decline parameters.
 | `uptime` | float | 1.0 | gt=0, le=1 | Uptime fraction (0-1) |
 | `a` | float | None |  | Duong  |
 | `m` | float | None |  | Duong  |
+
+Returns `time`, `rate`, `volume` (production in each time step, e.g. monthly volumes when `dt` is one month), `cumulative` and `eur`.
 
 ### `arps_rate`
 Calculate Arps decline rate at specified time(s).

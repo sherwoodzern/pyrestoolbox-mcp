@@ -1,6 +1,6 @@
-"""Configuration resources for FastMCP."""
+"""Configuration resources for MCPServer."""
 
-from fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 import json
 from ..config import (
     SERVER_VERSION,
@@ -10,7 +10,7 @@ from ..config import (
 )
 
 
-def register_config_resources(mcp: FastMCP) -> None:
+def register_config_resources(mcp: MCPServer) -> None:
     """Register all configuration resources with the MCP server."""
 
     @mcp.resource("config://version")
@@ -74,7 +74,7 @@ def register_config_resources(mcp: FastMCP) -> None:
         overview = """
 # pyResToolbox MCP Server - Overview
 
-A FastMCP server providing AI agents access to reservoir engineering calculations.
+An MCP server providing AI agents access to reservoir engineering calculations.
 
 ## Available Tool Categories
 

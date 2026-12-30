@@ -66,4 +66,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD python -c "from pyrestoolbox_mcp import mcp; print('healthy')" || exit 1
 
 # Default command - can be overridden
-CMD ["fastmcp", "run", "server.py"]
+CMD ["python", "server.py"]

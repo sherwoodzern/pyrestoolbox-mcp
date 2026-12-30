@@ -1,9 +1,11 @@
-"""Oil PVT calculation tools for FastMCP."""
+"""Oil PVT calculation tools for MCPServer."""
+
+from typing import Any
 
 import numpy as np
 import pyrestoolbox.oil as oil
 from pyrestoolbox.classes import pb_method, rs_method, bo_method
-from fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from ..models.oil_models import (
     BubblePointRequest,
@@ -26,11 +28,11 @@ from ..models.oil_models import (
 )
 
 
-def register_oil_tools(mcp: FastMCP) -> None:
+def register_oil_tools(mcp: MCPServer) -> None:
     """Register all oil-related tools with the MCP server."""
 
     @mcp.tool()
-    def oil_bubble_point(request: BubblePointRequest) -> dict:
+    def oil_bubble_point(request: BubblePointRequest) -> dict[str, Any]:
         """Calculate oil bubble point pressure (Pb).
 
         **CRITICAL PVT PROPERTY** - The bubble point is the pressure at which gas first
@@ -145,7 +147,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def oil_solution_gor(request: SolutionGORRequest) -> dict:
+    def oil_solution_gor(request: SolutionGORRequest) -> dict[str, Any]:
         """Calculate solution gas-oil ratio (Rs) at specified pressure.
 
         **CRITICAL PVT PROPERTY** - Computes volume of gas dissolved in oil at given
@@ -247,7 +249,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def oil_formation_volume_factor(request: OilFVFRequest) -> dict:
+    def oil_formation_volume_factor(request: OilFVFRequest) -> dict[str, Any]:
         """Calculate oil formation volume factor (Bo).
 
         **CRITICAL PVT PROPERTY** - Computes ratio of oil volume at reservoir conditions
@@ -344,7 +346,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def oil_viscosity(request: OilViscosityRequest) -> dict:
+    def oil_viscosity(request: OilViscosityRequest) -> dict[str, Any]:
         """Calculate oil viscosity (μo).
 
         **CRITICAL PVT PROPERTY** - Computes oil viscosity at reservoir conditions.
@@ -430,7 +432,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def oil_density(request: OilDensityRequest) -> dict:
+    def oil_density(request: OilDensityRequest) -> dict[str, Any]:
         """Calculate oil density (ρo) at reservoir conditions.
 
         **CRITICAL PVT PROPERTY** - Computes oil density from PVT properties using
@@ -518,7 +520,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def oil_compressibility(request: OilCompressibilityRequest) -> dict:
+    def oil_compressibility(request: OilCompressibilityRequest) -> dict[str, Any]:
         """Calculate oil compressibility (Co).
 
         **CRITICAL PVT PROPERTY** - Computes oil compressibility coefficient, which measures
@@ -606,7 +608,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def oil_api_from_sg(request: SGConversionRequest) -> dict:
+    def oil_api_from_sg(request: SGConversionRequest) -> dict[str, Any]:
         """Convert oil specific gravity to API gravity.
 
         **UNIT CONVERSION TOOL** - Converts oil specific gravity (dimensionless, water=1.0)
@@ -668,7 +670,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def oil_sg_from_api(request: APIConversionRequest) -> dict:
+    def oil_sg_from_api(request: APIConversionRequest) -> dict[str, Any]:
         """Convert API gravity to oil specific gravity.
 
         **UNIT CONVERSION TOOL** - Converts API gravity (degrees) to specific gravity
@@ -730,7 +732,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def generate_black_oil_table(request: BlackOilTableRequest) -> dict:
+    def generate_black_oil_table(request: BlackOilTableRequest) -> dict[str, Any]:
         """Generate comprehensive black oil PVT table.
 
         **COMPREHENSIVE PVT TABLE GENERATOR** - Creates complete black oil PVT table with
@@ -874,7 +876,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         return response
 
     @mcp.tool()
-    def oil_rs_at_bubble_point(request: BubblePointRequest) -> dict:
+    def oil_rs_at_bubble_point(request: BubblePointRequest) -> dict[str, Any]:
         """Calculate solution GOR at bubble point using Standing correlation.
 
         Computes Rs specifically at the bubble point pressure based on
@@ -913,7 +915,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def evolved_gas_sg(request: EvolvedGasSGRequest) -> dict:
+    def evolved_gas_sg(request: EvolvedGasSGRequest) -> dict[str, Any]:
         """Calculate evolved gas specific gravity.
 
         Computes the specific gravity of gas evolved from oil as pressure
@@ -957,7 +959,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def stock_tank_gas_sg(request: EvolvedGasSGRequest) -> dict:
+    def stock_tank_gas_sg(request: EvolvedGasSGRequest) -> dict[str, Any]:
         """Calculate stock tank gas specific gravity.
 
         Computes the specific gravity of gas liberated at stock tank conditions.
@@ -1004,7 +1006,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def oil_sg_from_jacoby(request: JacobyAromaticitySGRequest) -> dict:
+    def oil_sg_from_jacoby(request: JacobyAromaticitySGRequest) -> dict[str, Any]:
         """Calculate oil specific gravity from molecular weight and Jacoby aromaticity.
 
         **HYDROCARBON CHARACTERIZATION TOOL** - Estimates specific gravity
@@ -1044,7 +1046,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def oil_twu_critical_properties(request: TwuPropertiesRequest) -> dict:
+    def oil_twu_critical_properties(request: TwuPropertiesRequest) -> dict[str, Any]:
         """Calculate critical properties using Twu (1984) correlation.
 
         **CRITICAL PROPERTIES ESTIMATION** - Most widely used method for
@@ -1105,7 +1107,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def weighted_average_gas_sg(request: WeightedAverageGasSGRequest) -> dict:
+    def weighted_average_gas_sg(request: WeightedAverageGasSGRequest) -> dict[str, Any]:
         """Calculate weighted average gas specific gravity from separator stages.
 
         **SURFACE FACILITIES CALCULATION** - Combines gas gravities from
@@ -1147,7 +1149,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def stock_tank_incremental_gor(request: StockTankGORRequest) -> dict:
+    def stock_tank_incremental_gor(request: StockTankGORRequest) -> dict[str, Any]:
         """Calculate incremental GOR from separator to stock tank.
 
         **SEPARATOR DESIGN TOOL** - Estimates gas evolved between
@@ -1182,7 +1184,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def validate_gas_gravities(request: CheckGasSGsRequest) -> dict:
+    def validate_gas_gravities(request: CheckGasSGsRequest) -> dict[str, Any]:
         """Validate and impute missing gas gravities.
 
         **DATA VALIDATION TOOL** - Checks consistency of gas gravities
@@ -1224,7 +1226,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def oil_harmonize_pvt(request: OilHarmonizeRequest) -> dict:
+    def oil_harmonize_pvt(request: OilHarmonizeRequest) -> dict[str, Any]:
         """Auto-harmonize oil PVT parameters for internal consistency.
 
         **PVT CALIBRATION TOOL** - Resolves consistent Pb, Rsb, rsb_frac, and vis_frac
@@ -1274,7 +1276,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def create_oil_pvt(request: OilPVTRequest) -> dict:
+    def create_oil_pvt(request: OilPVTRequest) -> dict[str, Any]:
         """Create an oil PVT object and compute properties at specified pressures.
 
         **OIL PVT CHARACTERIZATION TOOL** - Creates a reusable oil PVT object that

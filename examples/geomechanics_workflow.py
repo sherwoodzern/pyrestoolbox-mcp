@@ -12,7 +12,7 @@ Typical use case: Pre-drill geomechanics study for a 10,000 ft vertical well.
 
 import asyncio
 import json
-from fastmcp.client import Client
+from mcp import Client
 from pyrestoolbox_mcp import mcp
 
 

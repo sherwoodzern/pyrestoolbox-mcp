@@ -3,7 +3,7 @@
 import pytest
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_oil_bubble_point(mcp_client, sample_oil_params):
     """Test bubble point pressure calculation."""
     result = await mcp_client.call_tool(
@@ -18,7 +18,7 @@ async def test_oil_bubble_point(mcp_client, sample_oil_params):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
 
     assert "value" in result
     assert isinstance(result["value"], float)
@@ -27,7 +27,7 @@ async def test_oil_bubble_point(mcp_client, sample_oil_params):
     assert result["units"] == "psia"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_oil_solution_gor(mcp_client, sample_oil_params):
     """Test solution GOR calculation."""
     result = await mcp_client.call_tool(
@@ -44,7 +44,7 @@ async def test_oil_solution_gor(mcp_client, sample_oil_params):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
 
     assert "value" in result
     assert isinstance(result["value"], float)
@@ -52,7 +52,7 @@ async def test_oil_solution_gor(mcp_client, sample_oil_params):
     assert result["units"] == "scf/stb"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_oil_solution_gor_array(mcp_client, sample_oil_params):
     """Test solution GOR calculation with array input."""
     pressures = [2000.0, 3000.0, 4000.0]
@@ -71,7 +71,7 @@ async def test_oil_solution_gor_array(mcp_client, sample_oil_params):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
 
     assert "value" in result
     assert isinstance(result["value"], list)
@@ -79,7 +79,7 @@ async def test_oil_solution_gor_array(mcp_client, sample_oil_params):
     assert all(v >= 0 for v in result["value"])
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_oil_formation_volume_factor(mcp_client, sample_oil_params):
     """Test oil FVF calculation."""
     result = await mcp_client.call_tool(
@@ -97,7 +97,7 @@ async def test_oil_formation_volume_factor(mcp_client, sample_oil_params):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
 
     assert "value" in result
     assert isinstance(result["value"], float)
@@ -105,7 +105,7 @@ async def test_oil_formation_volume_factor(mcp_client, sample_oil_params):
     assert result["units"] == "rb/stb"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_oil_viscosity(mcp_client, sample_oil_params):
     """Test oil viscosity calculation."""
     result = await mcp_client.call_tool(
@@ -122,7 +122,7 @@ async def test_oil_viscosity(mcp_client, sample_oil_params):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
 
     assert "value" in result
     assert isinstance(result["value"], float)
@@ -130,7 +130,7 @@ async def test_oil_viscosity(mcp_client, sample_oil_params):
     assert result["units"] == "cP"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_oil_density(mcp_client, sample_oil_params):
     """Test oil density calculation."""
     result = await mcp_client.call_tool(
@@ -146,7 +146,7 @@ async def test_oil_density(mcp_client, sample_oil_params):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
 
     assert "value" in result
     assert isinstance(result["value"], float)
@@ -154,7 +154,7 @@ async def test_oil_density(mcp_client, sample_oil_params):
     assert result["units"] == "lb/cuft"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_oil_compressibility(mcp_client, sample_oil_params):
     """Test oil compressibility calculation."""
     result = await mcp_client.call_tool(
@@ -171,7 +171,7 @@ async def test_oil_compressibility(mcp_client, sample_oil_params):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
 
     assert "value" in result
     assert isinstance(result["value"], float)

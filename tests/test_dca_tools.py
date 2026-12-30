@@ -3,7 +3,7 @@
 import pytest
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_arps_rate(mcp_client):
     """Test Arps decline rate calculation."""
     result = await mcp_client.call_tool(
@@ -17,13 +17,13 @@ async def test_arps_rate(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "rate" in result
     rates = result["rate"]
     assert len(rates) == 7
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_arps_cumulative(mcp_client):
     """Test Arps cumulative production calculation."""
     result = await mcp_client.call_tool(
@@ -37,14 +37,14 @@ async def test_arps_cumulative(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "cumulative" in result
     cum = result["cumulative"]
     assert len(cum) == 5
     assert cum[-1] > cum[0]
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_estimated_ultimate_recovery(mcp_client):
     """Test EUR calculation."""
     result = await mcp_client.call_tool(
@@ -58,12 +58,12 @@ async def test_estimated_ultimate_recovery(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "eur" in result
     assert result["eur"] > 0
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_fit_decline(mcp_client):
     """Test decline curve fitting."""
     result = await mcp_client.call_tool(
@@ -75,8 +75,35 @@ async def test_fit_decline(mcp_client):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "qi" in result
     assert "di" in result
     assert result["qi"] > 0
     assert result["di"] > 0
+
+
+async def test_compare_decline_fits(mcp_client):
+    """All three Arps models are fitted and agree with fit_decline for the same method."""
+    data = {"time": [0, 1, 2, 3, 6, 12, 18, 24], "rates": [1000, 905, 819, 741, 549, 301, 165, 91]}
+    result = await mcp_client.call_tool("compare_decline_fits", {"request": data})
+    compared = result.structured_content
+    assert [f["method"] for f in compared["fits"]] == ["exponential", "harmonic", "hyperbolic"]
+    assert compared["highest_r_squared"] == "exponential"
+
+    single = await mcp_client.call_tool(
+        "fit_decline", {"request": {**data, "method": "hyperbolic"}}
+    )
+    hyperbolic = compared["fits"][2]
+    for key in ("qi", "di", "b", "r_squared"):
+        assert hyperbolic[key] == pytest.approx(single.structured_content[key])
+
+
+async def test_decline_forecast_volume_per_step(mcp_client):
+    """Per-step volumes add up to the cumulative."""
+    result = await mcp_client.call_tool(
+        "decline_forecast",
+        {"request": {"qi": 1000.0, "di": 0.05, "method": "exponential", "t_end": 12.0}},
+    )
+    data = result.structured_content
+    assert len(data["volume"]) == len(data["time"])
+    assert sum(data["volume"]) == pytest.approx(data["cumulative"][-1])

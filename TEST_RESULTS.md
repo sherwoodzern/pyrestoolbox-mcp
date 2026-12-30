@@ -8,8 +8,8 @@
 | **Passing** | 52 |
 | **Failing** | 0 |
 | **Test Coverage** | All 108 tools validated |
-| **Python Version** | 3.10+ |
-| **Framework** | pytest + pytest-asyncio |
+| **Python Version** | 3.11+ |
+| **Framework** | pytest + anyio |
 
 ## Test Modules
 

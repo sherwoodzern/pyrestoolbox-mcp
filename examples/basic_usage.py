@@ -5,7 +5,7 @@ This example demonstrates how to use the MCP server for basic PVT calculations.
 
 import asyncio
 import json
-from fastmcp.client import Client
+from mcp import Client
 from pyrestoolbox_mcp import mcp
 
 
@@ -110,7 +110,7 @@ async def main():
         print("-" * 80)
         version = await client.read_resource("config://version")
         print("Server Version Info:")
-        print(version[0].text)
+        print(version.contents[0].text)
 
         print("\n" + "=" * 80)
         print("Examples completed successfully!")

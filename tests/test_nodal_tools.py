@@ -30,7 +30,7 @@ def sample_reservoir():
     }
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_flowing_bhp(mcp_client, sample_completion):
     """Test flowing BHP calculation."""
     result = await mcp_client.call_tool(
@@ -45,12 +45,12 @@ async def test_flowing_bhp(mcp_client, sample_completion):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "fbhp" in result
     assert result["fbhp"] > 500  # BHP should be > THP
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_ipr_curve(mcp_client, sample_reservoir):
     """Test IPR curve generation."""
     result = await mcp_client.call_tool(
@@ -64,7 +64,7 @@ async def test_ipr_curve(mcp_client, sample_reservoir):
             }
         },
     )
-    result = result.data
+    result = result.structured_content
     assert "pwf" in result
     assert "rate" in result
     assert len(result["pwf"]) == len(result["rate"])

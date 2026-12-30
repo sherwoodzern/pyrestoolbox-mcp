@@ -1,0 +1,3169 @@
+From da75ace0e790fb7820cd6e092f198bea0dc55bdf Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 14:02:55 -0500
+Subject: [PATCH] Migrate from FastMCP to the MCP SDK's MCPServer
+
+---
+ DOCKER.md                                     |  8 +-
+ Dockerfile                                    |  2 +-
+ Makefile                                      |  4 +-
+ PRODUCTION_READY.md                           |  4 +-
+ QUICKSTART.md                                 | 22 +++--
+ README.md                                     | 84 +++++++------------
+ SKILL/SKILL.md                                |  2 +-
+ docker-compose.yml                            |  6 +-
+ examples/README.md                            |  2 +-
+ examples/basic_usage.py                       |  4 +-
+ examples/brine_properties_example.py          |  2 +-
+ examples/component_library_example.py         |  2 +-
+ examples/gas_properties_workflow.py           |  2 +-
+ examples/gas_well_analysis.py                 |  2 +-
+ examples/geomechanics_workflow.py             |  2 +-
+ examples/pvt_workflow.py                      |  2 +-
+ examples/rachford_rice_flash.py               |  2 +-
+ examples/relative_permeability_tables.py      |  2 +-
+ examples/reservoir_heterogeneity.py           |  2 +-
+ examples/well_performance_analysis.py         |  2 +-
+ pyproject.toml                                | 23 ++---
+ server.py                                     | 11 ++-
+ src/pyrestoolbox_mcp/__main__.py              | 23 +++++
+ src/pyrestoolbox_mcp/app.py                   | 21 +++++
+ .../resources/config_resources.py             |  8 +-
+ src/pyrestoolbox_mcp/server.py                | 12 +--
+ src/pyrestoolbox_mcp/tools/brine_tools.py     | 14 ++--
+ src/pyrestoolbox_mcp/tools/dca_tools.py       | 26 +++---
+ src/pyrestoolbox_mcp/tools/gas_tools.py       | 38 +++++----
+ src/pyrestoolbox_mcp/tools/geomech_tools.py   | 62 +++++++-------
+ src/pyrestoolbox_mcp/tools/inflow_tools.py    | 15 ++--
+ src/pyrestoolbox_mcp/tools/layer_tools.py     | 18 ++--
+ src/pyrestoolbox_mcp/tools/library_tools.py   | 10 ++-
+ src/pyrestoolbox_mcp/tools/matbal_tools.py    | 12 +--
+ src/pyrestoolbox_mcp/tools/nodal_tools.py     | 20 +++--
+ src/pyrestoolbox_mcp/tools/oil_tools.py       | 46 +++++-----
+ src/pyrestoolbox_mcp/tools/recommend_tools.py | 18 ++--
+ .../tools/sensitivity_tools.py                | 12 +--
+ src/pyrestoolbox_mcp/tools/simtools_tools.py  | 30 +++----
+ test_server.py                                |  6 +-
+ test_tools.py                                 | 16 +++-
+ tests/conftest.py                             |  8 +-
+ tests/test_brine_new.py                       |  8 +-
+ tests/test_dca_tools.py                       | 16 ++--
+ tests/test_gas_tools.py                       | 32 +++----
+ tests/test_geomech_tools.py                   | 84 +++++++++----------
+ tests/test_matbal_tools.py                    |  4 +-
+ tests/test_mcpserver.py                       | 15 ++++
+ tests/test_nodal_tools.py                     |  8 +-
+ tests/test_oil_tools.py                       | 28 +++----
+ tests/test_recommend_tools.py                 |  8 +-
+ tests/test_simtools_new.py                    | 20 ++---
+ 52 files changed, 454 insertions(+), 376 deletions(-)
+ create mode 100644 src/pyrestoolbox_mcp/__main__.py
+ create mode 100644 src/pyrestoolbox_mcp/app.py
+ create mode 100644 tests/test_mcpserver.py
+
+diff --git a/DOCKER.md b/DOCKER.md
+index 16295b0..d54e49a 100644
+--- a/DOCKER.md
++++ b/DOCKER.md
+@@ -46,7 +46,7 @@ Access the server at: `http://localhost:8001`
+ docker-compose --profile stdio up -d
+ 
+ # Interact with server
+-docker exec -it pyrestoolbox-mcp-stdio fastmcp run server.py
++docker exec -it pyrestoolbox-mcp-stdio python server.py
+ 
+ # Stop server
+ docker-compose --profile stdio down
+@@ -65,7 +65,7 @@ docker run -it pyrestoolbox-mcp:latest
+ 
+ # Run with HTTP
+ docker run -p 8000:8000 pyrestoolbox-mcp:latest \
+-  fastmcp run server.py --transport http --host 0.0.0.0 --port 8000
++  python server.py --transport http --host 0.0.0.0 --port 8000
+ ```
+ 
+ ### Build with Docker Compose
+@@ -257,7 +257,7 @@ services:
+       - pyrestoolbox-mcp-http
+ ```
+ 
+-2. **Add authentication** using FastMCP auth providers
++2. **Add authentication** using the MCP SDK `auth` and `token_verifier` settings
+ 
+ 3. **Limit resource usage**:
+ ```yaml
+@@ -400,7 +400,7 @@ services:
+     build: .
+     volumes:
+       - ./src:/app/src:ro
+-    command: ["fastmcp", "run", "server.py", "--reload"]
++    command: ["python", "server.py"]
+ ```
+ 
+ ## Monitoring
+diff --git a/Dockerfile b/Dockerfile
+index e93195e..f07428f 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -66,4 +66,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+     CMD python -c "from pyrestoolbox_mcp import mcp; print('healthy')" || exit 1
+ 
+ # Default command - can be overridden
+-CMD ["fastmcp", "run", "server.py"]
++CMD ["python", "server.py"]
+diff --git a/Makefile b/Makefile
+index 66c1b4d..bdb165f 100644
+--- a/Makefile
++++ b/Makefile
+@@ -39,7 +39,7 @@ uv-sync:
+ 	uv sync
+ 
+ uv-server:
+-	uv run fastmcp run server.py
++	uv run python server.py
+ 
+ uv-test:
+ 	uv run python test_server.py
+@@ -72,7 +72,7 @@ test:
+ 	@echo "To run pytest tests: pytest"
+ 
+ server:
+-	fastmcp run server.py
++	python server.py
+ 
+ clean:
+ 	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+diff --git a/PRODUCTION_READY.md b/PRODUCTION_READY.md
+index 4c09082..3068c63 100644
+--- a/PRODUCTION_READY.md
++++ b/PRODUCTION_READY.md
+@@ -56,8 +56,8 @@ pyResToolbox MCP Server v2.0.0 has been verified for production use with 108 MCP
+ 
+ ## Dependencies
+ 
+-- Python 3.10+
+-- fastmcp >= 3.0.0
++- Python 3.11+
++- mcp >= 2, < 3
+ - pyrestoolbox >= 3.0.4
+ - pydantic >= 2.0.0
+ - numpy >= 1.24.0
+diff --git a/QUICKSTART.md b/QUICKSTART.md
+index 5324737..5353e24 100644
+--- a/QUICKSTART.md
++++ b/QUICKSTART.md
+@@ -38,16 +38,16 @@ pip install -e .
+ 
+ ### Using uv (Recommended)
+ 
+-### Option 1: Run with FastMCP CLI (Default - STDIO)
++### Option 1: Run with Python (Default - STDIO)
+ ```bash
+ make uv-server
+ # Or manually:
+-uv run fastmcp run server.py
++uv run python server.py
+ ```
+ 
+ ### Option 2: Run as HTTP Server
+ ```bash
+-uv run fastmcp run server.py --transport http --port 8000
++uv run python server.py --transport http --port 8000
+ ```
+ 
+ ### Option 3: Test the Server
+@@ -59,16 +59,16 @@ uv run python test_server.py
+ 
+ ### Using pip (Alternative)
+ 
+-### Option 1: Run with FastMCP CLI (Default - STDIO)
++### Option 1: Run with Python (Default - STDIO)
+ ```bash
+ make server
+ # Or manually:
+-fastmcp run server.py
++python server.py
+ ```
+ 
+ ### Option 2: Run as HTTP Server
+ ```bash
+-fastmcp run server.py --transport http --port 8000
++python server.py --transport http --port 8000
+ ```
+ 
+ ### Option 3: Test the Server
+@@ -96,8 +96,7 @@ python test_server.py
+         "run",
+         "--directory",
+         "/Users/gabrielseabra/Local/Playground/pyResToolbox-main/pyrestoolbox-mcp",
+-        "fastmcp",
+-        "run",
++        "python",
+         "server.py"
+       ]
+     }
+@@ -110,9 +109,8 @@ python test_server.py
+ {
+   "mcpServers": {
+     "pyrestoolbox": {
+-      "command": "fastmcp",
++      "command": "python",
+       "args": [
+-        "run",
+         "/Users/gabrielseabra/Local/Playground/pyResToolbox-main/pyrestoolbox-mcp/server.py"
+       ]
+     }
+@@ -220,7 +218,7 @@ pytest tests/test_gas_tools.py
+ ## Troubleshooting
+ 
+ ### ImportError: cannot import name 'InMemoryTransport'
+-The FastMCP API has changed. Use `test_server.py` instead of the examples for now.
++Some examples still use the old argument layout. Use `test_server.py` instead of the examples for now.
+ 
+ ### Server not appearing in Claude Desktop
+ 1. Check that the path in `claude_desktop_config.json` is correct
+@@ -246,4 +244,4 @@ All inputs must use Field Units:
+ For issues:
+ - MCP server: Create an issue in this repository
+ - pyResToolbox calculations: See main pyResToolbox documentation
+-- FastMCP framework: See FastMCP GitHub repository
++- MCP Python SDK: https://py.sdk.modelcontextprotocol.io/v2/
+diff --git a/README.md b/README.md
+index b90f574..a8c2418 100644
+--- a/README.md
++++ b/README.md
+@@ -7,9 +7,9 @@
+ **Power your AI assistants with industry-standard petroleum engineering calculations**
+ 
+ [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
++[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
+ [![Tests](https://img.shields.io/badge/tests-52%2F52%20passing-brightgreen.svg)](TEST_RESULTS.md)
+-[![FastMCP](https://img.shields.io/badge/FastMCP-3.1+-purple.svg)](https://github.com/jlowin/fastmcp)
++[![MCP SDK](https://img.shields.io/badge/MCP_SDK-2.x-purple.svg)](https://github.com/modelcontextprotocol/python-sdk)
+ [![Production Ready](https://img.shields.io/badge/production-ready-brightgreen.svg)](PRODUCTION_READY.md)
+ 
+ [![Model Context Protocol](https://img.shields.io/badge/MCP-Compatible-green.svg)](https://modelcontextprotocol.io/)
+@@ -62,7 +62,7 @@ Claude will execute the calculations using industry-standard correlations and re
+ 
+ ### Built On
+ - **[pyResToolbox](https://github.com/mwburgoyne/pyResToolbox)** by Mark Burgoyne - Comprehensive Python library for reservoir engineering calculations
+-- **[FastMCP](https://github.com/jlowin/fastmcp)** - Modern Python framework for building MCP servers
++- **[MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)** - Official SDK for building MCP servers
+ - **[Model Context Protocol](https://modelcontextprotocol.io/)** by Anthropic - Standard for AI-application integration
+ 
+ ### Key Features
+@@ -80,7 +80,7 @@ Claude will execute the calculations using industry-standard correlations and re
+ 
+ ### Installation
+ 
+-**Prerequisites:** Python 3.10+ (UV package manager recommended but optional)
++**Prerequisites:** Python 3.11+ (UV package manager recommended but optional)
+ 
+ ```bash
+ # 1. Clone the repository
+@@ -124,8 +124,7 @@ Get-Command uv | Select-Object -ExpandProperty Source
+         "run",
+         "--directory",
+         "/absolute/path/to/pyrestoolbox-mcp",
+-        "fastmcp",
+-        "run",
++        "python",
+         "server.py"
+       ]
+     }
+@@ -147,8 +146,7 @@ Get-Command uv | Select-Object -ExpandProperty Source
+         "run",
+         "--directory",
+         "/Users/john/projects/pyrestoolbox-mcp",
+-        "fastmcp",
+-        "run",
++        "python",
+         "server.py"
+       ]
+     }
+@@ -166,8 +164,7 @@ Get-Command uv | Select-Object -ExpandProperty Source
+         "run",
+         "--directory",
+         "/home/john/projects/pyrestoolbox-mcp",
+-        "fastmcp",
+-        "run",
++        "python",
+         "server.py"
+       ]
+     }
+@@ -185,8 +182,7 @@ Get-Command uv | Select-Object -ExpandProperty Source
+         "run",
+         "--directory",
+         "C:\\Users\\john\\projects\\pyrestoolbox-mcp",
+-        "fastmcp",
+-        "run",
++        "python",
+         "server.py"
+       ]
+     }
+@@ -555,7 +551,7 @@ Access complete unit documentation anytime by asking Claude: *"What units does p
+ ```
+ pyrestoolbox-mcp/
+ ├── src/pyrestoolbox_mcp/
+-│   ├── server.py              # Main MCP server (FastMCP)
++│   ├── server.py              # Main MCP server
+ │   ├── config.py              # Server configuration & constants
+ │   ├── tools/                 # 108 MCP tool implementations
+ │   │   ├── oil_tools.py       # 19 oil PVT tools
+@@ -614,7 +610,7 @@ pyrestoolbox-mcp/
+ 
+ ### How It Works
+ 
+-1. **FastMCP Server** - Handles MCP protocol communication (STDIO, HTTP, SSE)
++1. **MCPServer** - Handles MCP protocol communication (STDIO, HTTP, SSE)
+ 2. **Pydantic Models** - Validate all inputs with descriptive error messages
+ 3. **Tool Layer** - 108 functions wrapping pyrestoolbox calculations
+ 4. **pyRestToolbox** - Performs actual reservoir engineering calculations
+@@ -820,45 +816,23 @@ While this server is designed for Claude Desktop integration, you can also use i
+ 
+ ```python
+ import asyncio
+-from fastmcp.client import InMemoryTransport
++from mcp import Client
+ from pyrestoolbox_mcp import mcp
+ 
+ async def calculate_pvt():
+-    transport = InMemoryTransport(mcp)
+-
+-    async with transport.get_client() as client:
+-        # Calculate bubble point
+-        pb_result = await client.call_tool(
++    async with Client(mcp) as client:
++        # Every tool takes one argument named "request"
++        result = await client.call_tool(
+             "oil_bubble_point",
+-            {
+-                "api": 35.0,
+-                "degf": 180.0,
+-                "rsb": 800.0,
+-                "sg_g": 0.75,
+-                "method": "VALMC"
+-            }
+-        )
+-        pb = pb_result['value']
+-        print(f"Bubble Point: {pb:.2f} psia")
+-
+-        # Calculate Rs at multiple pressures
+-        rs_result = await client.call_tool(
+-            "oil_solution_gor",
+-            {
+-                "api": 35.0,
+-                "degf": 180.0,
+-                "p": [1000, 2000, 3000, pb, 4000],
+-                "sg_g": 0.75,
+-                "pb": pb,
+-                "rsb": 800.0,
+-                "method": "VELAR"
+-            }
++            {"request": {"api": 35.0, "degf": 180.0, "rsb": 800.0, "sg_g": 0.75, "method": "VALMC"}},
+         )
+-        print(f"Rs values: {rs_result['value']}")
++        # Failed calls do not raise, so check is_error
++        if result.is_error:
++            raise RuntimeError(result.content[0].text)
++        print(f"Bubble point: {result.structured_content['value']:.2f} psia")
+ 
+-        # Access configuration resources
+         methods = await client.read_resource("config://methods")
+-        print(f"Available methods:\n{methods.content}")
++        print(methods.contents[0].text)
+ 
+ asyncio.run(calculate_pvt())
+ ```
+@@ -867,7 +841,7 @@ asyncio.run(calculate_pvt())
+ 
+ ```bash
+ # Start HTTP server
+-uv run fastmcp run server.py --transport http --port 8000
++uv run python server.py --transport http --port 8000
+ 
+ # Or using Docker
+ docker-compose --profile http up -d
+@@ -892,7 +866,7 @@ Then connect using any MCP client or HTTP client supporting the MCP protocol.
+ 
+ **UV sync fails**
+ - Clear cache: `rm -rf .venv && make uv-install`
+-- Check Python version: `python --version` (needs 3.10+)
++- Check Python version: `python --version` (needs 3.11+)
+ 
+ ### Claude Desktop Integration
+ 
+@@ -1011,8 +985,8 @@ See [LICENSE](LICENSE) for complete license text.
+ | **Production** | ✅ Ready | All tools validated |
+ | **Documentation** | ✅ Complete | README, examples, guides |
+ | **License** | GPL-3.0 | Matches upstream |
+-| **Python** | 3.10+ | Type hints throughout |
+-| **Framework** | FastMCP 3.1+ | Modern MCP implementation |
++| **Python** | 3.11+ | Type hints throughout |
++| **Framework** | MCP Python SDK 2.x | Official MCP implementation |
+ 
+ See [PRODUCTION_READY.md](PRODUCTION_READY.md) for detailed verification results.
+ 
+@@ -1022,7 +996,7 @@ See [PRODUCTION_READY.md](PRODUCTION_READY.md) for detailed verification results
+ - 108 production-ready tools (up from 47)
+ - Dual unit support (Field + Metric)
+ - New modules: DCA, Material Balance, Nodal Analysis, Geomechanics, Sensitivity, Recommend
+-- FastMCP 3.x compatibility
++- MCP Python SDK 2.x compatibility
+ - 52 pytest tests passing
+ 
+ **v1.0.0** (2024-11-15) - Initial production release
+@@ -1060,7 +1034,7 @@ We're exploring opportunities to contribute improvements back to [pyResToolbox](
+ 
+ ### Core Dependencies
+ - **[pyResToolbox](https://github.com/mwburgoyne/pyResToolbox)** - Reservoir engineering library by Mark Burgoyne
+-- **[FastMCP](https://github.com/jlowin/fastmcp)** - Python framework for MCP servers
++- **[MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)** - Official SDK for MCP servers
+ - **[Model Context Protocol](https://modelcontextprotocol.io/)** - MCP specification by Anthropic
+ 
+ ### Similar MCP Servers
+@@ -1078,7 +1052,7 @@ We're exploring opportunities to contribute improvements back to [pyResToolbox](
+ This project wouldn't exist without:
+ 
+ - **Mark Burgoyne** - Creator of [pyResToolbox](https://github.com/mwburgoyne/pyResToolbox), the foundation of this MCP server
+-- **Marvin AI Team** - Developers of [FastMCP](https://github.com/jlowin/fastmcp) framework
++- **Model Context Protocol team** - Developers of the [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)
+ - **Anthropic** - For Claude and the [Model Context Protocol](https://modelcontextprotocol.io/) specification
+ - **The reservoir engineering community** - For developing and refining the correlations implemented in this project
+ 
+@@ -1129,8 +1103,8 @@ For this MCP server:
+ - See [pyResToolbox documentation](https://github.com/mwburgoyne/pyResToolbox)
+ - Check [pyResToolbox issues](https://github.com/mwburgoyne/pyResToolbox/issues)
+ 
+-**For FastMCP framework:**
+-- See [FastMCP documentation](https://github.com/jlowin/fastmcp)
++**For the MCP Python SDK:**
++- See the [SDK documentation](https://py.sdk.modelcontextprotocol.io/v2/)
+ 
+ **For Model Context Protocol:**
+ - See [MCP specification](https://modelcontextprotocol.io/)
+diff --git a/SKILL/SKILL.md b/SKILL/SKILL.md
+index 62193cd..0db4373 100644
+--- a/SKILL/SKILL.md
++++ b/SKILL/SKILL.md
+@@ -22,7 +22,7 @@ provides 108 production-ready reservoir engineering tools via the Model Context
+ 
+ The server wraps the [pyResToolbox](https://github.com/mwburgoyne/pyResToolbox) Python
+ library by Mark Burgoyne and is served through
+-[FastMCP](https://github.com/jlowin/fastmcp).
++[MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk).
+ 
+ **Repository:** https://github.com/gabrielserrao/pyrestoolbox-mcp
+ 
+diff --git a/docker-compose.yml b/docker-compose.yml
+index 5abd8e2..aaf29c3 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -15,7 +15,7 @@ services:
+     # For STDIO, typically used with docker exec or programmatic access
+     stdin_open: true
+     tty: true
+-    command: ["fastmcp", "run", "server.py"]
++    command: ["python", "server.py"]
+     networks:
+       - mcp-network
+     profiles:
+@@ -34,7 +34,7 @@ services:
+     environment:
+       - MCP_TRANSPORT=http
+       - PYTHONUNBUFFERED=1
+-    command: ["fastmcp", "run", "server.py", "--transport", "http", "--host", "0.0.0.0", "--port", "8000"]
++    command: ["python", "server.py", "--transport", "http", "--host", "0.0.0.0", "--port", "8000"]
+     networks:
+       - mcp-network
+     healthcheck:
+@@ -59,7 +59,7 @@ services:
+     environment:
+       - MCP_TRANSPORT=sse
+       - PYTHONUNBUFFERED=1
+-    command: ["fastmcp", "run", "server.py", "--transport", "sse", "--host", "0.0.0.0", "--port", "8000"]
++    command: ["python", "server.py", "--transport", "sse", "--host", "0.0.0.0", "--port", "8000"]
+     networks:
+       - mcp-network
+     healthcheck:
+diff --git a/examples/README.md b/examples/README.md
+index e0a787f..ed33d98 100644
+--- a/examples/README.md
++++ b/examples/README.md
+@@ -32,7 +32,7 @@ This directory contains comprehensive examples demonstrating how to use the pyRe
+ 
+ ## Running Examples
+ 
+-All examples use the FastMCP InMemoryTransport for testing.
++All examples use the MCP SDK `Client`, connected in-process, for testing.
+ 
+ ### Prerequisites
+ 
+diff --git a/examples/basic_usage.py b/examples/basic_usage.py
+index 2af50fb..e8605a2 100644
+--- a/examples/basic_usage.py
++++ b/examples/basic_usage.py
+@@ -5,7 +5,7 @@ This example demonstrates how to use the MCP server for basic PVT calculations.
+ 
+ import asyncio
+ import json
+-from fastmcp.client import Client
++from mcp import Client
+ from pyrestoolbox_mcp import mcp
+ 
+ 
+@@ -110,7 +110,7 @@ async def main():
+         print("-" * 80)
+         version = await client.read_resource("config://version")
+         print("Server Version Info:")
+-        print(version[0].text)
++        print(version.contents[0].text)
+ 
+         print("\n" + "=" * 80)
+         print("Examples completed successfully!")
+diff --git a/examples/brine_properties_example.py b/examples/brine_properties_example.py
+index b603771..6810441 100644
+--- a/examples/brine_properties_example.py
++++ b/examples/brine_properties_example.py
+@@ -5,7 +5,7 @@ salinities and dissolved gas conditions.
+ """
+ 
+ import asyncio
+-from fastmcp.client import Client
++from mcp import Client
+ from pyrestoolbox_mcp import mcp
+ 
+ 
+diff --git a/examples/component_library_example.py b/examples/component_library_example.py
+index a98abcd..1c309a6 100644
+--- a/examples/component_library_example.py
++++ b/examples/component_library_example.py
+@@ -5,7 +5,7 @@ hydrocarbon components from the component database.
+ """
+ 
+ import asyncio
+-from fastmcp.client import Client
++from mcp import Client
+ from pyrestoolbox_mcp import mcp
+ 
+ 
+diff --git a/examples/gas_properties_workflow.py b/examples/gas_properties_workflow.py
+index a10177c..d9e7b7d 100644
+--- a/examples/gas_properties_workflow.py
++++ b/examples/gas_properties_workflow.py
+@@ -5,7 +5,7 @@ including Z-factor, viscosity, density, compressibility, and formation volume fa
+ """
+ 
+ import asyncio
+-from fastmcp.client import Client
++from mcp import Client
+ from pyrestoolbox_mcp import mcp
+ 
+ 
+diff --git a/examples/gas_well_analysis.py b/examples/gas_well_analysis.py
+index 7d9bad3..9671862 100644
+--- a/examples/gas_well_analysis.py
++++ b/examples/gas_well_analysis.py
+@@ -5,7 +5,7 @@ IPR generation, pseudopressure calculations, and rate optimization.
+ """
+ 
+ import asyncio
+-from fastmcp.client import Client
++from mcp import Client
+ from pyrestoolbox_mcp import mcp
+ 
+ 
+diff --git a/examples/geomechanics_workflow.py b/examples/geomechanics_workflow.py
+index 4cb761f..fb2fe95 100644
+--- a/examples/geomechanics_workflow.py
++++ b/examples/geomechanics_workflow.py
+@@ -12,7 +12,7 @@ Typical use case: Pre-drill geomechanics study for a 10,000 ft vertical well.
+ 
+ import asyncio
+ import json
+-from fastmcp.client import Client
++from mcp import Client
+ from pyrestoolbox_mcp import mcp
+ 
+ 
+diff --git a/examples/pvt_workflow.py b/examples/pvt_workflow.py
+index 2e4e191..912b373 100644
+--- a/examples/pvt_workflow.py
++++ b/examples/pvt_workflow.py
+@@ -5,7 +5,7 @@ bubble point determination, PVT property calculations, and IPR generation.
+ """
+ 
+ import asyncio
+-from fastmcp.client import Client
++from mcp import Client
+ from pyrestoolbox_mcp import mcp
+ 
+ 
+diff --git a/examples/rachford_rice_flash.py b/examples/rachford_rice_flash.py
+index c76d1b4..f85fff4 100644
+--- a/examples/rachford_rice_flash.py
++++ b/examples/rachford_rice_flash.py
+@@ -5,7 +5,7 @@ using the Rachford-Rice equation for phase behavior analysis.
+ """
+ 
+ import asyncio
+-from fastmcp.client import Client
++from mcp import Client
+ from pyrestoolbox_mcp import mcp
+ 
+ 
+diff --git a/examples/relative_permeability_tables.py b/examples/relative_permeability_tables.py
+index 95bbd0e..604fb2e 100644
+--- a/examples/relative_permeability_tables.py
++++ b/examples/relative_permeability_tables.py
+@@ -5,7 +5,7 @@ for reservoir simulation using Corey and LET correlations.
+ """
+ 
+ import asyncio
+-from fastmcp.client import Client
++from mcp import Client
+ from pyrestoolbox_mcp import mcp
+ 
+ 
+diff --git a/examples/reservoir_heterogeneity.py b/examples/reservoir_heterogeneity.py
+index 0cb457a..a7449fa 100644
+--- a/examples/reservoir_heterogeneity.py
++++ b/examples/reservoir_heterogeneity.py
+@@ -5,7 +5,7 @@ layer property generation for reservoir simulation.
+ """
+ 
+ import asyncio
+-from fastmcp.client import Client
++from mcp import Client
+ from pyrestoolbox_mcp import mcp
+ 
+ 
+diff --git a/examples/well_performance_analysis.py b/examples/well_performance_analysis.py
+index ecf88a5..d3f7767 100644
+--- a/examples/well_performance_analysis.py
++++ b/examples/well_performance_analysis.py
+@@ -5,7 +5,7 @@ IPR generation, sensitivity analysis, and optimization.
+ """
+ 
+ import asyncio
+-from fastmcp.client import Client
++from mcp import Client
+ from pyrestoolbox_mcp import mcp
+ 
+ 
+diff --git a/pyproject.toml b/pyproject.toml
+index f5b17ca..1e2da65 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -7,21 +7,20 @@ authors = [
+ ]
+ readme = "README.md"
+ license = {text = "GPL-3.0"}
+-requires-python = ">=3.10"
+-keywords = ["reservoir-engineering", "pvt", "petroleum", "mcp", "ai", "fastmcp"]
++requires-python = ">=3.11"
++keywords = ["reservoir-engineering", "pvt", "petroleum", "mcp", "ai"]
+ classifiers = [
+     "Development Status :: 5 - Production/Stable",
+     "Intended Audience :: Science/Research",
+     "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+-    "Programming Language :: Python :: 3.10",
+     "Programming Language :: Python :: 3.11",
+     "Programming Language :: Python :: 3.12",
+     "Topic :: Scientific/Engineering",
+ ]
+ dependencies = [
+-    "fastmcp>=3.0.0",
++    "mcp>=2,<3",
+     "pyrestoolbox>=3.0.4",
+-    "pydantic>=2.0.0",
++    "pydantic>=2.12",
+     "numpy>=1.24.0",
+     "pandas>=2.0.0",
+ ]
+@@ -33,10 +32,12 @@ Repository = "https://github.com/gabrielserrao/pyrestoolbox-mcp"
+ "Bug Tracker" = "https://github.com/gabrielserrao/pyrestoolbox-mcp/issues"
+ "Original Library" = "https://github.com/mwburgoyne/pyResToolbox"
+ 
++[project.scripts]
++pyrestoolbox-mcp = "pyrestoolbox_mcp.__main__:main"
++
+ [project.optional-dependencies]
+ dev = [
+     "pytest>=7.0.0",
+-    "pytest-asyncio>=0.21.0",
+     "pytest-cov>=4.0.0",
+     "black>=23.0.0",
+     "ruff>=0.1.0",
+@@ -47,17 +48,19 @@ requires = ["setuptools>=68.0.0", "wheel"]
+ build-backend = "setuptools.build_meta"
+ 
+ [tool.setuptools]
+-packages = ["pyrestoolbox_mcp"]
+ package-dir = {"" = "src"}
+ 
++[tool.setuptools.packages.find]
++where = ["src"]
++
+ [tool.black]
+ line-length = 100
+-target-version = ['py310']
++target-version = ['py311']
+ 
+ [tool.ruff]
+ line-length = 100
+-target-version = "py310"
++target-version = "py311"
+ 
+ [tool.pytest.ini_options]
+ testpaths = ["tests"]
+-asyncio_mode = "auto"
++anyio_mode = "auto"
+diff --git a/server.py b/server.py
+index 6b09d6b..f74c037 100755
+--- a/server.py
++++ b/server.py
+@@ -2,15 +2,14 @@
+ """Entry point for pyResToolbox MCP server.
+ 
+ Run with:
+-    fastmcp run server.py
++    python server.py
+ 
+ Or for HTTP:
+-    fastmcp run server.py --transport http --port 8000
++    python server.py --transport http --port 8000
+ """
+ 
+-from pyrestoolbox_mcp import mcp
++from pyrestoolbox_mcp import mcp  # noqa: F401
++from pyrestoolbox_mcp.__main__ import main
+ 
+ if __name__ == "__main__":
+-    # Run the MCP server
+-    # Default is STDIO transport for local Claude Desktop integration
+-    mcp.run()
++    main()
+diff --git a/src/pyrestoolbox_mcp/__main__.py b/src/pyrestoolbox_mcp/__main__.py
+new file mode 100644
+index 0000000..544ffdb
+--- /dev/null
++++ b/src/pyrestoolbox_mcp/__main__.py
+@@ -0,0 +1,23 @@
++"""Command line entry point: python -m pyrestoolbox_mcp [--transport http --port 8000]."""
++
++import argparse
++
++from .server import mcp
++
++
++def main() -> None:
++    parser = argparse.ArgumentParser(description="pyResToolbox MCP server")
++    parser.add_argument("--transport", choices=["stdio", "http", "sse"], default="stdio")
++    parser.add_argument("--host", default="127.0.0.1", help="http and sse only")
++    parser.add_argument("--port", type=int, default=8000, help="http and sse only")
++    args = parser.parse_args()
++
++    if args.transport == "stdio":
++        mcp.run()
++    else:
++        transport = "streamable-http" if args.transport == "http" else "sse"
++        mcp.run(transport=transport, host=args.host, port=args.port)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/src/pyrestoolbox_mcp/app.py b/src/pyrestoolbox_mcp/app.py
+new file mode 100644
+index 0000000..e74522f
+--- /dev/null
++++ b/src/pyrestoolbox_mcp/app.py
+@@ -0,0 +1,21 @@
++"""MCPServer subclass used by the pyResToolbox server."""
++
++from typing import Any
++
++from mcp.server.mcpserver import MCPServer
++from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
++
++
++class ReservoirServer(MCPServer):
++    """MCPServer that tells the client why a calculation failed.
++
++    MCPServer replaces the text of any exception other than ToolError with
++    "Error executing tool <name>". pyResToolbox reports bad inputs as ValueError and
++    similar, and the caller needs that text to correct the request.
++    """
++
++    async def call_tool(self, name: str, arguments: dict[str, Any], context=None):
++        try:
++            return await super().call_tool(name, arguments, context)
++        except UnexpectedToolError as exc:
++            raise ToolError(f"Error calling tool '{name}': {exc.__cause__}") from exc
+diff --git a/src/pyrestoolbox_mcp/resources/config_resources.py b/src/pyrestoolbox_mcp/resources/config_resources.py
+index 4a6c588..4fafb38 100644
+--- a/src/pyrestoolbox_mcp/resources/config_resources.py
++++ b/src/pyrestoolbox_mcp/resources/config_resources.py
+@@ -1,6 +1,6 @@
+-"""Configuration resources for FastMCP."""
++"""Configuration resources for MCPServer."""
+ 
+-from fastmcp import FastMCP
++from mcp.server.mcpserver import MCPServer
+ import json
+ from ..config import (
+     SERVER_VERSION,
+@@ -10,7 +10,7 @@ from ..config import (
+ )
+ 
+ 
+-def register_config_resources(mcp: FastMCP) -> None:
++def register_config_resources(mcp: MCPServer) -> None:
+     """Register all configuration resources with the MCP server."""
+ 
+     @mcp.resource("config://version")
+@@ -74,7 +74,7 @@ def register_config_resources(mcp: FastMCP) -> None:
+         overview = """
+ # pyResToolbox MCP Server - Overview
+ 
+-A FastMCP server providing AI agents access to reservoir engineering calculations.
++An MCP server providing AI agents access to reservoir engineering calculations.
+ 
+ ## Available Tool Categories
+ 
+diff --git a/src/pyrestoolbox_mcp/server.py b/src/pyrestoolbox_mcp/server.py
+index 82f24ee..81d88d7 100644
+--- a/src/pyrestoolbox_mcp/server.py
++++ b/src/pyrestoolbox_mcp/server.py
+@@ -1,8 +1,7 @@
+-"""Main FastMCP Server for pyResToolbox."""
++"""Main MCP server for pyResToolbox."""
+ 
+-from fastmcp import FastMCP
+-
+-from .config import SERVER_NAME
++from .app import ReservoirServer
++from .config import SERVER_NAME, SERVER_VERSION
+ from .resources.config_resources import register_config_resources
+ from .tools.oil_tools import register_oil_tools
+ from .tools.gas_tools import register_gas_tools
+@@ -18,9 +17,10 @@ from .tools.recommend_tools import register_recommend_tools
+ from .tools.sensitivity_tools import register_sensitivity_tools
+ from .tools.geomech_tools import register_geomech_tools
+ 
+-# Initialize FastMCP server
+-mcp = FastMCP(
++# Initialize MCP server
++mcp = ReservoirServer(
+     name=SERVER_NAME,
++    version=SERVER_VERSION,
+ )
+ 
+ # Register resources
+diff --git a/src/pyrestoolbox_mcp/tools/brine_tools.py b/src/pyrestoolbox_mcp/tools/brine_tools.py
+index fc5b89f..ac53558 100644
+--- a/src/pyrestoolbox_mcp/tools/brine_tools.py
++++ b/src/pyrestoolbox_mcp/tools/brine_tools.py
+@@ -1,8 +1,10 @@
+-"""Brine property calculation tools for FastMCP."""
++"""Brine property calculation tools for MCPServer."""
++
++from typing import Any
+ 
+ import numpy as np
+ import pyrestoolbox.brine as brine
+-from fastmcp import FastMCP
++from mcp.server.mcpserver import MCPServer
+ 
+ from ..models.brine_models import (
+     BrinePropertiesRequest,
+@@ -11,11 +13,11 @@ from ..models.brine_models import (
+ )
+ 
+ 
+-def register_brine_tools(mcp: FastMCP) -> None:
++def register_brine_tools(mcp: MCPServer) -> None:
+     """Register all brine-related tools with the MCP server."""
+ 
+     @mcp.tool()
+-    def calculate_brine_properties(request: BrinePropertiesRequest) -> dict:
++    def calculate_brine_properties(request: BrinePropertiesRequest) -> dict[str, Any]:
+         """Calculate properties of CH4 or CO2 saturated brine.
+ 
+         **BRINE PVT TOOL** - Computes comprehensive brine properties including density,
+@@ -160,7 +162,7 @@ def register_brine_tools(mcp: FastMCP) -> None:
+         return response
+ 
+     @mcp.tool()
+-    def co2_brine_mutual_solubility(request: CO2BrineMixtureRequest) -> dict:
++    def co2_brine_mutual_solubility(request: CO2BrineMixtureRequest) -> dict[str, Any]:
+         """Calculate CO2-brine mutual solubilities and properties.
+ 
+         **CRITICAL CO2-BRINE SYSTEM TOOL** - Computes comprehensive properties for CO2-saturated
+@@ -354,7 +356,7 @@ def register_brine_tools(mcp: FastMCP) -> None:
+         return result
+ 
+     @mcp.tool()
+-    def soreide_whitson_vle(request: SoreideWhitsonRequest) -> dict:
++    def soreide_whitson_vle(request: SoreideWhitsonRequest) -> dict[str, Any]:
+         """Calculate Soreide-Whitson VLE brine properties with hydrocarbon gas.
+ 
+         **ADVANCED BRINE PVT TOOL** - Computes comprehensive brine properties using
+diff --git a/src/pyrestoolbox_mcp/tools/dca_tools.py b/src/pyrestoolbox_mcp/tools/dca_tools.py
+index 6757bbd..34d4b94 100644
+--- a/src/pyrestoolbox_mcp/tools/dca_tools.py
++++ b/src/pyrestoolbox_mcp/tools/dca_tools.py
+@@ -1,8 +1,10 @@
+-"""Decline Curve Analysis tools for FastMCP."""
++"""Decline Curve Analysis tools for MCPServer."""
++
++from typing import Any
+ 
+ import numpy as np
+ import pyrestoolbox.dca as dca
+-from fastmcp import FastMCP
++from mcp.server.mcpserver import MCPServer
+ 
+ from ..models.dca_models import (
+     FitDeclineRequest,
+@@ -17,11 +19,11 @@ from ..models.dca_models import (
+ )
+ 
+ 
+-def register_dca_tools(mcp: FastMCP) -> None:
++def register_dca_tools(mcp: MCPServer) -> None:
+     """Register all decline curve analysis tools with the MCP server."""
+ 
+     @mcp.tool()
+-    def fit_decline(request: FitDeclineRequest) -> dict:
++    def fit_decline(request: FitDeclineRequest) -> dict[str, Any]:
+         """Fit a decline curve model to production rate vs time data.
+ 
+         **PRODUCTION ANALYSIS TOOL** - Fits Arps (exponential, harmonic, hyperbolic) and
+@@ -62,7 +64,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def fit_decline_cumulative(request: FitDeclineCumRequest) -> dict:
++    def fit_decline_cumulative(request: FitDeclineCumRequest) -> dict[str, Any]:
+         """Fit a decline curve model to rate vs cumulative production data.
+ 
+         **PRODUCTION ANALYSIS TOOL** - Eliminates time from the Arps equations to fit
+@@ -96,7 +98,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def decline_forecast(request: DeclineForecastRequest) -> dict:
++    def decline_forecast(request: DeclineForecastRequest) -> dict[str, Any]:
+         """Generate a production rate and cumulative forecast from decline parameters.
+ 
+         **PRODUCTION FORECASTING TOOL** - Creates time-stepped forecasts from fitted
+@@ -143,7 +145,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def arps_rate(request: ArpsRateRequest) -> dict:
++    def arps_rate(request: ArpsRateRequest) -> dict[str, Any]:
+         """Calculate Arps decline rate at specified time(s).
+ 
+         **DECLINE CURVE TOOL** - Computes production rate using Arps decline equation.
+@@ -164,7 +166,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
+         return {"rate": float(result), "units": "same as qi"}
+ 
+     @mcp.tool()
+-    def arps_cumulative(request: ArpsCumRequest) -> dict:
++    def arps_cumulative(request: ArpsCumRequest) -> dict[str, Any]:
+         """Calculate Arps cumulative production at specified time(s).
+ 
+         **DECLINE CURVE TOOL** - Computes cumulative production from Arps parameters.
+@@ -184,7 +186,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
+         return {"cumulative": float(result)}
+ 
+     @mcp.tool()
+-    def estimated_ultimate_recovery(request: EURRequest) -> dict:
++    def estimated_ultimate_recovery(request: EURRequest) -> dict[str, Any]:
+         """Calculate Estimated Ultimate Recovery (EUR) for Arps decline.
+ 
+         **RESERVE ESTIMATION TOOL** - Computes cumulative production when rate
+@@ -202,7 +204,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
+         return {"eur": float(result)}
+ 
+     @mcp.tool()
+-    def duong_rate(request: DuongRateRequest) -> dict:
++    def duong_rate(request: DuongRateRequest) -> dict[str, Any]:
+         """Calculate Duong decline rate for unconventional reservoirs.
+ 
+         **UNCONVENTIONAL DECLINE TOOL** - Duong model for tight oil/shale gas.
+@@ -223,7 +225,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
+         return {"rate": float(result)}
+ 
+     @mcp.tool()
+-    def fit_ratio(request: FitRatioRequest) -> dict:
++    def fit_ratio(request: FitRatioRequest) -> dict[str, Any]:
+         """Fit a ratio model (GOR, WOR, CGR) to production data.
+ 
+         **RATIO ANALYSIS TOOL** - Fits linear, exponential, power, or logistic models
+@@ -254,7 +256,7 @@ def register_dca_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def ratio_forecast(request: RatioForecastRequest) -> dict:
++    def ratio_forecast(request: RatioForecastRequest) -> dict[str, Any]:
+         """Evaluate a fitted ratio model at given values.
+ 
+         **RATIO FORECASTING TOOL** - Uses parameters from fit_ratio to predict
+diff --git a/src/pyrestoolbox_mcp/tools/gas_tools.py b/src/pyrestoolbox_mcp/tools/gas_tools.py
+index a0464fd..c87e76d 100644
+--- a/src/pyrestoolbox_mcp/tools/gas_tools.py
++++ b/src/pyrestoolbox_mcp/tools/gas_tools.py
+@@ -1,9 +1,11 @@
+-"""Gas PVT calculation tools for FastMCP."""
++"""Gas PVT calculation tools for MCPServer."""
++
++from typing import Any
+ 
+ import numpy as np
+ import pyrestoolbox.gas as gas
+ from pyrestoolbox.classes import z_method, c_method
+-from fastmcp import FastMCP
++from mcp.server.mcpserver import MCPServer
+ 
+ # Import fixed version of gas_grad2sg
+ from .gas_fixes import gas_grad2sg_fixed
+@@ -27,11 +29,11 @@ from ..models.gas_models import (
+ )
+ 
+ 
+-def register_gas_tools(mcp: FastMCP) -> None:
++def register_gas_tools(mcp: MCPServer) -> None:
+     """Register all gas-related tools with the MCP server."""
+ 
+     @mcp.tool()
+-    def gas_z_factor(request: ZFactorRequest) -> dict:
++    def gas_z_factor(request: ZFactorRequest) -> dict[str, Any]:
+         """Calculate gas compressibility factor (Z-factor).
+ 
+         **CRITICAL GAS PVT PROPERTY** - The Z-factor corrects the ideal gas law (PV=nRT)
+@@ -136,7 +138,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def gas_critical_properties(request: CriticalPropertiesRequest) -> dict:
++    def gas_critical_properties(request: CriticalPropertiesRequest) -> dict[str, Any]:
+         """Calculate gas pseudo-critical properties (Tc and Pc).
+ 
+         **CRITICAL GAS PROPERTY CALCULATION** - Computes pseudo-critical temperature and
+@@ -223,7 +225,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def gas_formation_volume_factor(request: GasFVFRequest) -> dict:
++    def gas_formation_volume_factor(request: GasFVFRequest) -> dict[str, Any]:
+         """Calculate gas formation volume factor (Bg).
+ 
+         **CRITICAL GAS PVT PROPERTY** - Computes ratio of gas volume at reservoir conditions
+@@ -321,7 +323,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def gas_viscosity(request: GasViscosityRequest) -> dict:
++    def gas_viscosity(request: GasViscosityRequest) -> dict[str, Any]:
+         """Calculate gas viscosity (μg).
+ 
+         **CRITICAL GAS PVT PROPERTY** - Computes gas viscosity at reservoir conditions
+@@ -415,7 +417,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def gas_density(request: GasDensityRequest) -> dict:
++    def gas_density(request: GasDensityRequest) -> dict[str, Any]:
+         """Calculate gas density (ρg) at reservoir conditions.
+ 
+         **CRITICAL GAS PVT PROPERTY** - Computes gas density from real gas equation of state.
+@@ -514,7 +516,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def gas_compressibility(request: GasCompressibilityRequest) -> dict:
++    def gas_compressibility(request: GasCompressibilityRequest) -> dict[str, Any]:
+         """Calculate gas compressibility (Cg).
+ 
+         **CRITICAL GAS PVT PROPERTY** - Computes gas compressibility coefficient, which
+@@ -609,7 +611,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def gas_pseudopressure(request: GasPseudopressureRequest) -> dict:
++    def gas_pseudopressure(request: GasPseudopressureRequest) -> dict[str, Any]:
+         """Calculate gas pseudopressure difference (m(p)).
+ 
+         **CRITICAL GAS ANALYSIS TOOL** - Computes pseudopressure difference, a pressure
+@@ -720,7 +722,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def gas_pressure_from_pz(request: GasPressureFromPZRequest) -> dict:
++    def gas_pressure_from_pz(request: GasPressureFromPZRequest) -> dict[str, Any]:
+         """Calculate pressure from P/Z value.
+ 
+         **MATERIAL BALANCE TOOL** - Solves for pressure given a P/Z (pressure/Z-factor) value.
+@@ -820,7 +822,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def gas_sg_from_gradient(request: GasSGFromGradientRequest) -> dict:
++    def gas_sg_from_gradient(request: GasSGFromGradientRequest) -> dict[str, Any]:
+         """Calculate gas specific gravity from pressure gradient.
+ 
+         **DIAGNOSTIC TOOL** - Determines gas specific gravity from measured pressure gradient
+@@ -912,7 +914,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def gas_water_content(request: GasWaterContentRequest) -> dict:
++    def gas_water_content(request: GasWaterContentRequest) -> dict[str, Any]:
+         """Calculate water content of natural gas.
+ 
+         **CRITICAL GAS PROCESSING TOOL** - Computes the amount of water vapor that natural
+@@ -1002,7 +1004,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def gas_sg_from_composition(request: GasSGFromCompositionRequest) -> dict:
++    def gas_sg_from_composition(request: GasSGFromCompositionRequest) -> dict[str, Any]:
+         """Calculate gas specific gravity from composition.
+ 
+         **COMPOSITIONAL GAS CHARACTERIZATION** - Computes gas specific gravity from
+@@ -1115,7 +1117,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def gas_hydrate_prediction(request: GasHydrateRequest) -> dict:
++    def gas_hydrate_prediction(request: GasHydrateRequest) -> dict[str, Any]:
+         """Predict gas hydrate formation conditions, water balance, and inhibitor requirements.
+ 
+         **FLOW ASSURANCE TOOL** - Evaluates hydrate formation risk at operating conditions.
+@@ -1165,7 +1167,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
+         return response
+ 
+     @mcp.tool()
+-    def gas_fws_sg(request: GasFWSSGRequest) -> dict:
++    def gas_fws_sg(request: GasFWSSGRequest) -> dict[str, Any]:
+         """Estimate free-water-saturated gas specific gravity from separator data.
+ 
+         **GAS CHARACTERIZATION TOOL** - Calculates the SG of gas-condensate from
+@@ -1194,7 +1196,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def gas_delta_pseudopressure(request: GasDmpRequest) -> dict:
++    def gas_delta_pseudopressure(request: GasDmpRequest) -> dict[str, Any]:
+         """Calculate delta-pseudopressure between two pressures.
+ 
+         **GAS FLOW ANALYSIS TOOL** - Numerically integrates the real-gas pseudopressure
+@@ -1235,7 +1237,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def create_gas_pvt(request: GasPVTRequest) -> dict:
++    def create_gas_pvt(request: GasPVTRequest) -> dict[str, Any]:
+         """Create a gas PVT object and compute properties at specified conditions.
+ 
+         **GAS PVT CHARACTERIZATION TOOL** - Creates a reusable gas PVT object
+diff --git a/src/pyrestoolbox_mcp/tools/geomech_tools.py b/src/pyrestoolbox_mcp/tools/geomech_tools.py
+index 4f3f179..c02d537 100644
+--- a/src/pyrestoolbox_mcp/tools/geomech_tools.py
++++ b/src/pyrestoolbox_mcp/tools/geomech_tools.py
+@@ -1,7 +1,9 @@
+-"""Geomechanics calculation tools for FastMCP."""
++"""Geomechanics calculation tools for MCPServer."""
++
++from typing import Any
+ 
+ import numpy as np
+-from fastmcp import FastMCP
++from mcp.server.mcpserver import MCPServer
+ 
+ from ..models.geomech_models import (
+     VerticalStressRequest,
+@@ -35,11 +37,11 @@ from ..models.geomech_models import (
+ )
+ 
+ 
+-def register_geomech_tools(mcp: FastMCP) -> None:
++def register_geomech_tools(mcp: MCPServer) -> None:
+     """Register all geomechanics-related tools with the MCP server."""
+ 
+     @mcp.tool()
+-    def geomech_vertical_stress(request: VerticalStressRequest) -> dict:
++    def geomech_vertical_stress(request: VerticalStressRequest) -> dict[str, Any]:
+         """Calculate vertical stress (overburden) from depth and formation properties.
+ 
+         **FUNDAMENTAL GEOMECHANICS PARAMETER** - Vertical stress is the total weight of
+@@ -108,7 +110,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_pore_pressure_eaton(request: PorePressureEatonRequest) -> dict:
++    def geomech_pore_pressure_eaton(request: PorePressureEatonRequest) -> dict[str, Any]:
+         """Calculate pore pressure using Eaton's method from sonic or resistivity logs.
+ 
+         **CRITICAL DRILLING SAFETY PARAMETER** - Eaton's method estimates formation pore
+@@ -190,7 +192,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_effective_stress(request: EffectiveStressRequest) -> dict:
++    def geomech_effective_stress(request: EffectiveStressRequest) -> dict[str, Any]:
+         """Calculate effective stress from total stress and pore pressure.
+ 
+         **FUNDAMENTAL ROCK MECHANICS PRINCIPLE** - Effective stress (Terzaghi) controls
+@@ -256,7 +258,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_horizontal_stress(request: HorizontalStressRequest) -> dict:
++    def geomech_horizontal_stress(request: HorizontalStressRequest) -> dict[str, Any]:
+         """Calculate horizontal stresses from vertical stress using elastic theory.
+ 
+         **KEY WELLBORE STABILITY PARAMETER** - Horizontal stresses control fracture pressure,
+@@ -341,7 +343,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_elastic_moduli_conversion(request: ElasticModuliRequest) -> dict:
++    def geomech_elastic_moduli_conversion(request: ElasticModuliRequest) -> dict[str, Any]:
+         """Convert between elastic moduli (Young's, bulk, shear, Poisson's ratio).
+ 
+         **ROCK PROPERTY CONVERSION TOOL** - Converts between different elastic moduli using
+@@ -453,7 +455,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_rock_strength_mohr_coulomb(request: RockStrengthRequest) -> dict:
++    def geomech_rock_strength_mohr_coulomb(request: RockStrengthRequest) -> dict[str, Any]:
+         """Calculate rock strength using Mohr-Coulomb failure criterion.
+ 
+         **ROCK FAILURE PREDICTION** - Mohr-Coulomb is the most common failure criterion
+@@ -539,7 +541,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_dynamic_to_static_moduli(request: DynamicToStaticRequest) -> dict:
++    def geomech_dynamic_to_static_moduli(request: DynamicToStaticRequest) -> dict[str, Any]:
+         """Convert dynamic elastic moduli (from logs) to static moduli (from core tests).
+ 
+         **LOG-TO-CORE CALIBRATION** - Sonic logs provide dynamic elastic properties at
+@@ -622,7 +624,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_breakout_width(request: BreakoutWidthRequest) -> dict:
++    def geomech_breakout_width(request: BreakoutWidthRequest) -> dict[str, Any]:
+         """Calculate borehole breakout width using Kirsch elastic solution.
+ 
+         **WELLBORE STABILITY ANALYSIS** - Predicts stress-induced borehole breakouts
+@@ -758,7 +760,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_fracture_gradient(request: FractureGradientRequest) -> dict:
++    def geomech_fracture_gradient(request: FractureGradientRequest) -> dict[str, Any]:
+         """Calculate fracture gradient and maximum allowable mud weight.
+ 
+         **CRITICAL DRILLING PARAMETER** - Formation fracture pressure defines the upper
+@@ -851,7 +853,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_safe_mud_weight_window(request: MudWeightWindowRequest) -> dict:
++    def geomech_safe_mud_weight_window(request: MudWeightWindowRequest) -> dict[str, Any]:
+         """Calculate safe mud weight window from pore pressure and fracture gradient.
+ 
+         **DRILLING DESIGN TOOL** - Defines the allowable mud weight range for safe drilling.
+@@ -942,7 +944,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_critical_mud_weight_collapse(request: CriticalMudWeightRequest) -> dict:
++    def geomech_critical_mud_weight_collapse(request: CriticalMudWeightRequest) -> dict[str, Any]:
+         """Calculate critical mud weight to prevent borehole collapse.
+ 
+         **WELLBORE STABILITY OPTIMIZATION** - Determines minimum mud weight required to
+@@ -1048,7 +1050,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_reservoir_compaction(request: ReservoirCompactionRequest) -> dict:
++    def geomech_reservoir_compaction(request: ReservoirCompactionRequest) -> dict[str, Any]:
+         """Calculate reservoir compaction from pressure depletion.
+ 
+         **PRODUCTION IMPACT ASSESSMENT** - Estimates reservoir compaction and surface
+@@ -1158,7 +1160,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_pore_compressibility(request: PoreCompressibilityRequest) -> dict:
++    def geomech_pore_compressibility(request: PoreCompressibilityRequest) -> dict[str, Any]:
+         """Calculate effective pore compressibility from rock and fluid properties.
+ 
+         **MATERIAL BALANCE PARAMETER** - Formation pore volume compressibility is required
+@@ -1240,7 +1242,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_leak_off_pressure(request: LeakOffPressureRequest) -> dict:
++    def geomech_leak_off_pressure(request: LeakOffPressureRequest) -> dict[str, Any]:
+         """Analyze leak-off test (LOT) or formation integrity test (FIT) data.
+ 
+         **FIELD STRESS MEASUREMENT** - LOT/FIT is the primary field method for determining
+@@ -1340,7 +1342,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_hydraulic_fracture_width(request: FractureWidthRequest) -> dict:
++    def geomech_hydraulic_fracture_width(request: FractureWidthRequest) -> dict[str, Any]:
+         """Estimate hydraulic fracture width from treating pressure and geometry.
+ 
+         **HYDRAULIC FRACTURING DESIGN** - Calculates average fracture width using PKN or
+@@ -1438,7 +1440,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+     # ========================================================================
+ 
+     @mcp.tool()
+-    def geomech_stress_polygon(request: StressPolygonRequest) -> dict:
++    def geomech_stress_polygon(request: StressPolygonRequest) -> dict[str, Any]:
+         """Calculate stress polygon bounds for frictional equilibrium constraints.
+ 
+         **STRESS STATE VISUALIZATION** - The stress polygon defines the allowable range
+@@ -1559,7 +1561,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         return result
+ 
+     @mcp.tool()
+-    def geomech_sand_production(request: SandProductionRequest) -> dict:
++    def geomech_sand_production(request: SandProductionRequest) -> dict[str, Any]:
+         """Predict sand production potential and critical drawdown pressure.
+ 
+         **SAND MANAGEMENT CRITICAL** - Predicts when sand production may occur during
+@@ -1666,7 +1668,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_fault_stability(request: FaultStabilityRequest) -> dict:
++    def geomech_fault_stability(request: FaultStabilityRequest) -> dict[str, Any]:
+         """Analyze fault stability using Coulomb failure stress (CFS) criterion.
+ 
+         **INDUCED SEISMICITY ASSESSMENT** - Calculates slip tendency and Coulomb stress
+@@ -1768,7 +1770,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_deviated_well_stress(request: DeviatedWellStressRequest) -> dict:
++    def geomech_deviated_well_stress(request: DeviatedWellStressRequest) -> dict[str, Any]:
+         """Transform principal stresses to deviated wellbore coordinate system.
+ 
+         **DIRECTIONAL DRILLING DESIGN** - Calculates the stress tensor at the wall of
+@@ -1871,7 +1873,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_tensile_failure(request: TensileFailureRequest) -> dict:
++    def geomech_tensile_failure(request: TensileFailureRequest) -> dict[str, Any]:
+         """Predict tensile failure and fracture initiation at wellbore wall.
+ 
+         **LOST CIRCULATION PREVENTION** - Calculates minimum tangential stress and
+@@ -1944,7 +1946,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_shear_failure_criteria(request: ShearFailureCriteriaRequest) -> dict:
++    def geomech_shear_failure_criteria(request: ShearFailureCriteriaRequest) -> dict[str, Any]:
+         """Evaluate multiple shear failure criteria for rock strength comparison.
+ 
+         **ROCK MECHANICS ANALYSIS** - Compares different failure criteria predictions
+@@ -2113,7 +2115,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_breakout_stress_inversion(request: BreakoutStressInversionRequest) -> dict:
++    def geomech_breakout_stress_inversion(request: BreakoutStressInversionRequest) -> dict[str, Any]:
+         """Estimate horizontal stress magnitude from observed breakout width.
+ 
+         **STRESS CALIBRATION FROM LOGS** - Inverts the breakout width observation to
+@@ -2212,7 +2214,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_breakdown_pressure(request: BreakdownPressureRequest) -> dict:
++    def geomech_breakdown_pressure(request: BreakdownPressureRequest) -> dict[str, Any]:
+         """Calculate formation breakdown pressure for hydraulic fracturing.
+ 
+         **FRAC DESIGN PARAMETER** - Predicts the wellbore pressure required to initiate
+@@ -2289,7 +2291,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_stress_path(request: StressPathRequest) -> dict:
++    def geomech_stress_path(request: StressPathRequest) -> dict[str, Any]:
+         """Calculate stress changes during reservoir depletion or injection.
+ 
+         **PRODUCTION/INJECTION GEOMECHANICS** - Predicts how horizontal stress changes
+@@ -2385,7 +2387,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_thermal_stress(request: ThermalStressRequest) -> dict:
++    def geomech_thermal_stress(request: ThermalStressRequest) -> dict[str, Any]:
+         """Calculate thermal stress effects on wellbore and formation.
+ 
+         **THERMAL OPERATIONS** - Calculates stress changes due to temperature differences
+@@ -2464,7 +2466,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_ucs_from_logs(request: UCSFromLogsRequest) -> dict:
++    def geomech_ucs_from_logs(request: UCSFromLogsRequest) -> dict[str, Any]:
+         """Estimate Unconfined Compressive Strength (UCS) from well log data.
+ 
+         **LOG-DERIVED STRENGTH** - Calculates UCS from sonic, porosity, or elastic
+@@ -2578,7 +2580,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def geomech_critical_drawdown(request: CriticalDrawdownRequest) -> dict:
++    def geomech_critical_drawdown(request: CriticalDrawdownRequest) -> dict[str, Any]:
+         """Calculate critical drawdown pressure before sand/shear failure at wellbore.
+ 
+         **PRODUCTION OPTIMIZATION** - Determines maximum safe drawdown (Pres - Pwf)
+diff --git a/src/pyrestoolbox_mcp/tools/inflow_tools.py b/src/pyrestoolbox_mcp/tools/inflow_tools.py
+index a082cda..c2f751b 100644
+--- a/src/pyrestoolbox_mcp/tools/inflow_tools.py
++++ b/src/pyrestoolbox_mcp/tools/inflow_tools.py
+@@ -1,6 +1,7 @@
+-"""Inflow Performance calculation tools for FastMCP."""
++"""Inflow Performance calculation tools for MCPServer."""
+ 
+ import warnings
++from typing import Any
+ 
+ # Suppress pkg_resources deprecation warning from pyrestoolbox
+ warnings.filterwarnings("ignore", category=UserWarning, message=".*pkg_resources.*")
+@@ -9,7 +10,7 @@ import numpy as np  # noqa: E402
+ import pyrestoolbox.oil as oil  # noqa: E402
+ import pyrestoolbox.gas as gas  # noqa: E402
+ from pyrestoolbox.classes import rs_method, bo_method  # noqa: E402
+-from fastmcp import FastMCP  # noqa: E402
++from mcp.server.mcpserver import MCPServer  # noqa: E402
+ 
+ from ..models.inflow_models import (  # noqa: E402
+     OilRateRadialRequest,
+@@ -19,11 +20,11 @@ from ..models.inflow_models import (  # noqa: E402
+ )
+ 
+ 
+-def register_inflow_tools(mcp: FastMCP) -> None:
++def register_inflow_tools(mcp: MCPServer) -> None:
+     """Register all inflow performance tools with the MCP server."""
+ 
+     @mcp.tool()
+-    def oil_rate_radial(request: OilRateRadialRequest) -> dict:
++    def oil_rate_radial(request: OilRateRadialRequest) -> dict[str, Any]:
+         """Calculate oil production rate for radial flow (vertical well).
+ 
+         **INFLOW PERFORMANCE TOOL** - Computes oil production rate for vertical wells
+@@ -210,7 +211,7 @@ def register_inflow_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def oil_rate_linear(request: OilRateLinearRequest) -> dict:
++    def oil_rate_linear(request: OilRateLinearRequest) -> dict[str, Any]:
+         """Calculate oil production rate for linear flow.
+ 
+         **INFLOW PERFORMANCE TOOL** - Computes oil production rate for horizontal wells
+@@ -376,7 +377,7 @@ def register_inflow_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def gas_rate_radial(request: GasRateRadialRequest) -> dict:
++    def gas_rate_radial(request: GasRateRadialRequest) -> dict[str, Any]:
+         """Calculate gas production rate for radial flow (vertical well).
+ 
+         **INFLOW PERFORMANCE TOOL** - Computes gas production rate for vertical wells
+@@ -499,7 +500,7 @@ def register_inflow_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def gas_rate_linear(request: GasRateLinearRequest) -> dict:
++    def gas_rate_linear(request: GasRateLinearRequest) -> dict[str, Any]:
+         """Calculate gas production rate for linear flow.
+ 
+         **INFLOW PERFORMANCE TOOL** - Computes gas production rate for horizontal wells
+diff --git a/src/pyrestoolbox_mcp/tools/layer_tools.py b/src/pyrestoolbox_mcp/tools/layer_tools.py
+index 86deee4..7aeb3ee 100644
+--- a/src/pyrestoolbox_mcp/tools/layer_tools.py
++++ b/src/pyrestoolbox_mcp/tools/layer_tools.py
+@@ -1,8 +1,10 @@
+-"""Layer heterogeneity calculation tools for FastMCP."""
++"""Layer heterogeneity calculation tools for MCPServer."""
++
++from typing import Any
+ 
+ import numpy as np
+ import pyrestoolbox.layer as layer
+-from fastmcp import FastMCP
++from mcp.server.mcpserver import MCPServer
+ 
+ from ..models.layer_models import (
+     LorenzRequest,
+@@ -11,11 +13,11 @@ from ..models.layer_models import (
+ )
+ 
+ 
+-def register_layer_tools(mcp: FastMCP) -> None:
++def register_layer_tools(mcp: MCPServer) -> None:
+     """Register all layer/heterogeneity tools with the MCP server."""
+ 
+     @mcp.tool()
+-    def lorenz_to_beta(request: LorenzRequest) -> dict:
++    def lorenz_to_beta(request: LorenzRequest) -> dict[str, Any]:
+         """Convert Lorenz coefficient to Dykstra-Parsons beta parameter.
+ 
+         **HETEROGENEITY QUANTIFICATION** - Converts between two common measures of
+@@ -98,7 +100,7 @@ def register_layer_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def beta_to_lorenz(request: LorenzRequest) -> dict:
++    def beta_to_lorenz(request: LorenzRequest) -> dict[str, Any]:
+         """Convert Dykstra-Parsons beta to Lorenz coefficient.
+ 
+         **HETEROGENEITY CONVERSION** - Converts beta parameter to Lorenz coefficient.
+@@ -169,7 +171,7 @@ def register_layer_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def lorenz_from_flow_fractions(request: FlowFractionRequest) -> dict:
++    def lorenz_from_flow_fractions(request: FlowFractionRequest) -> dict[str, Any]:
+         """Calculate Lorenz coefficient from flow and permeability fractions.
+ 
+         **LORENZ FROM PRODUCTION DATA** - Computes Lorenz coefficient from layer-by-layer
+@@ -263,7 +265,7 @@ def register_layer_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def flow_fractions_from_lorenz(request: LorenzRequest) -> dict:
++    def flow_fractions_from_lorenz(request: LorenzRequest) -> dict[str, Any]:
+         """Generate flow fractions from Lorenz coefficient.
+ 
+         **SYNTHETIC FLOW PROFILE** - Creates idealized flow distribution matching a
+@@ -345,7 +347,7 @@ def register_layer_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def generate_layer_distribution(request: LayerDistributionRequest) -> dict:
++    def generate_layer_distribution(request: LayerDistributionRequest) -> dict[str, Any]:
+         """Generate layered permeability distribution from Lorenz coefficient.
+ 
+         **LAYER PROPERTY GENERATION** - Creates detailed layer-by-layer permeability
+diff --git a/src/pyrestoolbox_mcp/tools/library_tools.py b/src/pyrestoolbox_mcp/tools/library_tools.py
+index ee150f2..21a8a44 100644
+--- a/src/pyrestoolbox_mcp/tools/library_tools.py
++++ b/src/pyrestoolbox_mcp/tools/library_tools.py
+@@ -1,16 +1,18 @@
+-"""Component library access tools for FastMCP."""
++"""Component library access tools for MCPServer."""
+ 
+-from fastmcp import FastMCP
++from typing import Any
++
++from mcp.server.mcpserver import MCPServer
+ from pyrestoolbox.library import component_library
+ 
+ from ..models.library_models import ComponentPropertiesRequest
+ 
+ 
+-def register_library_tools(mcp: FastMCP) -> None:
++def register_library_tools(mcp: MCPServer) -> None:
+     """Register all component library tools with the MCP server."""
+ 
+     @mcp.tool()
+-    def get_component_properties(request: ComponentPropertiesRequest) -> dict:
++    def get_component_properties(request: ComponentPropertiesRequest) -> dict[str, Any]:
+         """Get critical properties for hydrocarbon components from database.
+ 
+         **COMPONENT DATABASE** - Access to comprehensive database of critical properties
+diff --git a/src/pyrestoolbox_mcp/tools/matbal_tools.py b/src/pyrestoolbox_mcp/tools/matbal_tools.py
+index aec5fda..5393538 100644
+--- a/src/pyrestoolbox_mcp/tools/matbal_tools.py
++++ b/src/pyrestoolbox_mcp/tools/matbal_tools.py
+@@ -1,16 +1,18 @@
+-"""Material Balance tools for FastMCP."""
++"""Material Balance tools for MCPServer."""
++
++from typing import Any
+ 
+ import pyrestoolbox.matbal as matbal
+-from fastmcp import FastMCP
++from mcp.server.mcpserver import MCPServer
+ 
+ from ..models.matbal_models import GasMatbalRequest, OilMatbalRequest
+ 
+ 
+-def register_matbal_tools(mcp: FastMCP) -> None:
++def register_matbal_tools(mcp: MCPServer) -> None:
+     """Register all material balance tools with the MCP server."""
+ 
+     @mcp.tool()
+-    def gas_material_balance(request: GasMatbalRequest) -> dict:
++    def gas_material_balance(request: GasMatbalRequest) -> dict[str, Any]:
+         """Perform P/Z gas material balance for OGIP estimation.
+ 
+         **RESERVE ESTIMATION TOOL** - Performs linear regression of P/Z vs cumulative
+@@ -72,7 +74,7 @@ def register_matbal_tools(mcp: FastMCP) -> None:
+         return response
+ 
+     @mcp.tool()
+-    def oil_material_balance(request: OilMatbalRequest) -> dict:
++    def oil_material_balance(request: OilMatbalRequest) -> dict[str, Any]:
+         """Perform Havlena-Odeh oil material balance for OOIP estimation.
+ 
+         **RESERVE ESTIMATION TOOL** - Computes original oil in place using the
+diff --git a/src/pyrestoolbox_mcp/tools/nodal_tools.py b/src/pyrestoolbox_mcp/tools/nodal_tools.py
+index b163ade..ded3610 100644
+--- a/src/pyrestoolbox_mcp/tools/nodal_tools.py
++++ b/src/pyrestoolbox_mcp/tools/nodal_tools.py
+@@ -1,8 +1,10 @@
+-"""Nodal Analysis / VLP / IPR tools for FastMCP."""
++"""Nodal Analysis / VLP / IPR tools for MCPServer."""
++
++from typing import Any
+ 
+ import numpy as np
+ import pyrestoolbox.nodal as nodal
+-from fastmcp import FastMCP
++from mcp.server.mcpserver import MCPServer
+ 
+ import pyrestoolbox.simtools as simtools
+ 
+@@ -65,11 +67,11 @@ def _build_reservoir(res_model: ReservoirModel):
+     )
+ 
+ 
+-def register_nodal_tools(mcp: FastMCP) -> None:
++def register_nodal_tools(mcp: MCPServer) -> None:
+     """Register all nodal analysis tools with the MCP server."""
+ 
+     @mcp.tool()
+-    def flowing_bhp(request: FBHPRequest) -> dict:
++    def flowing_bhp(request: FBHPRequest) -> dict[str, Any]:
+         """Calculate flowing bottom hole pressure using VLP correlations.
+ 
+         **WELL PERFORMANCE TOOL** - Computes BHP from tubing head pressure, flow rates,
+@@ -131,7 +133,7 @@ def register_nodal_tools(mcp: FastMCP) -> None:
+         return {"fbhp": float(bhp), "units": unit}
+ 
+     @mcp.tool()
+-    def ipr_curve(request: IPRCurveRequest) -> dict:
++    def ipr_curve(request: IPRCurveRequest) -> dict[str, Any]:
+         """Generate an Inflow Performance Relationship (IPR) curve.
+ 
+         **WELL PERFORMANCE TOOL** - Computes the relationship between flowing BHP and
+@@ -186,7 +188,7 @@ def register_nodal_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def outflow_curve(request: OutflowCurveRequest) -> dict:
++    def outflow_curve(request: OutflowCurveRequest) -> dict[str, Any]:
+         """Generate a VLP outflow (tubing performance) curve.
+ 
+         **WELL PERFORMANCE TOOL** - Computes BHP as a function of flow rate using
+@@ -231,7 +233,7 @@ def register_nodal_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def operating_point(request: OperatingPointRequest) -> dict:
++    def operating_point(request: OperatingPointRequest) -> dict[str, Any]:
+         """Find the VLP/IPR operating point (intersection of inflow and outflow curves).
+ 
+         **WELL DELIVERABILITY TOOL** - Determines the stable operating rate and BHP
+@@ -304,7 +306,7 @@ def register_nodal_tools(mcp: FastMCP) -> None:
+         return response
+ 
+     @mcp.tool()
+-    def generate_vfp_prod_table(request: VFPProdRequest) -> dict:
++    def generate_vfp_prod_table(request: VFPProdRequest) -> dict[str, Any]:
+         """Generate VFPPROD table for ECLIPSE/Intersect simulation.
+ 
+         **VFP TABLE TOOL** - Creates production VFP (Vertical Flow Performance) tables
+@@ -358,7 +360,7 @@ def register_nodal_tools(mcp: FastMCP) -> None:
+         return response
+ 
+     @mcp.tool()
+-    def generate_vfp_inj_table(request: VFPInjRequest) -> dict:
++    def generate_vfp_inj_table(request: VFPInjRequest) -> dict[str, Any]:
+         """Generate VFPINJ table for ECLIPSE/Intersect simulation.
+ 
+         **VFP TABLE TOOL** - Creates injection VFP tables for use with VFPINJ keyword
+diff --git a/src/pyrestoolbox_mcp/tools/oil_tools.py b/src/pyrestoolbox_mcp/tools/oil_tools.py
+index c5438db..6a2ad76 100644
+--- a/src/pyrestoolbox_mcp/tools/oil_tools.py
++++ b/src/pyrestoolbox_mcp/tools/oil_tools.py
+@@ -1,9 +1,11 @@
+-"""Oil PVT calculation tools for FastMCP."""
++"""Oil PVT calculation tools for MCPServer."""
++
++from typing import Any
+ 
+ import numpy as np
+ import pyrestoolbox.oil as oil
+ from pyrestoolbox.classes import pb_method, rs_method, bo_method
+-from fastmcp import FastMCP
++from mcp.server.mcpserver import MCPServer
+ 
+ from ..models.oil_models import (
+     BubblePointRequest,
+@@ -26,11 +28,11 @@ from ..models.oil_models import (
+ )
+ 
+ 
+-def register_oil_tools(mcp: FastMCP) -> None:
++def register_oil_tools(mcp: MCPServer) -> None:
+     """Register all oil-related tools with the MCP server."""
+ 
+     @mcp.tool()
+-    def oil_bubble_point(request: BubblePointRequest) -> dict:
++    def oil_bubble_point(request: BubblePointRequest) -> dict[str, Any]:
+         """Calculate oil bubble point pressure (Pb).
+ 
+         **CRITICAL PVT PROPERTY** - The bubble point is the pressure at which gas first
+@@ -145,7 +147,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def oil_solution_gor(request: SolutionGORRequest) -> dict:
++    def oil_solution_gor(request: SolutionGORRequest) -> dict[str, Any]:
+         """Calculate solution gas-oil ratio (Rs) at specified pressure.
+ 
+         **CRITICAL PVT PROPERTY** - Computes volume of gas dissolved in oil at given
+@@ -247,7 +249,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def oil_formation_volume_factor(request: OilFVFRequest) -> dict:
++    def oil_formation_volume_factor(request: OilFVFRequest) -> dict[str, Any]:
+         """Calculate oil formation volume factor (Bo).
+ 
+         **CRITICAL PVT PROPERTY** - Computes ratio of oil volume at reservoir conditions
+@@ -344,7 +346,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def oil_viscosity(request: OilViscosityRequest) -> dict:
++    def oil_viscosity(request: OilViscosityRequest) -> dict[str, Any]:
+         """Calculate oil viscosity (μo).
+ 
+         **CRITICAL PVT PROPERTY** - Computes oil viscosity at reservoir conditions.
+@@ -430,7 +432,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def oil_density(request: OilDensityRequest) -> dict:
++    def oil_density(request: OilDensityRequest) -> dict[str, Any]:
+         """Calculate oil density (ρo) at reservoir conditions.
+ 
+         **CRITICAL PVT PROPERTY** - Computes oil density from PVT properties using
+@@ -518,7 +520,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def oil_compressibility(request: OilCompressibilityRequest) -> dict:
++    def oil_compressibility(request: OilCompressibilityRequest) -> dict[str, Any]:
+         """Calculate oil compressibility (Co).
+ 
+         **CRITICAL PVT PROPERTY** - Computes oil compressibility coefficient, which measures
+@@ -606,7 +608,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def oil_api_from_sg(request: SGConversionRequest) -> dict:
++    def oil_api_from_sg(request: SGConversionRequest) -> dict[str, Any]:
+         """Convert oil specific gravity to API gravity.
+ 
+         **UNIT CONVERSION TOOL** - Converts oil specific gravity (dimensionless, water=1.0)
+@@ -668,7 +670,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def oil_sg_from_api(request: APIConversionRequest) -> dict:
++    def oil_sg_from_api(request: APIConversionRequest) -> dict[str, Any]:
+         """Convert API gravity to oil specific gravity.
+ 
+         **UNIT CONVERSION TOOL** - Converts API gravity (degrees) to specific gravity
+@@ -730,7 +732,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def generate_black_oil_table(request: BlackOilTableRequest) -> dict:
++    def generate_black_oil_table(request: BlackOilTableRequest) -> dict[str, Any]:
+         """Generate comprehensive black oil PVT table.
+ 
+         **COMPREHENSIVE PVT TABLE GENERATOR** - Creates complete black oil PVT table with
+@@ -874,7 +876,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         return response
+ 
+     @mcp.tool()
+-    def oil_rs_at_bubble_point(request: BubblePointRequest) -> dict:
++    def oil_rs_at_bubble_point(request: BubblePointRequest) -> dict[str, Any]:
+         """Calculate solution GOR at bubble point using Standing correlation.
+ 
+         Computes Rs specifically at the bubble point pressure based on
+@@ -913,7 +915,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def evolved_gas_sg(request: EvolvedGasSGRequest) -> dict:
++    def evolved_gas_sg(request: EvolvedGasSGRequest) -> dict[str, Any]:
+         """Calculate evolved gas specific gravity.
+ 
+         Computes the specific gravity of gas evolved from oil as pressure
+@@ -957,7 +959,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def stock_tank_gas_sg(request: EvolvedGasSGRequest) -> dict:
++    def stock_tank_gas_sg(request: EvolvedGasSGRequest) -> dict[str, Any]:
+         """Calculate stock tank gas specific gravity.
+ 
+         Computes the specific gravity of gas liberated at stock tank conditions.
+@@ -1004,7 +1006,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def oil_sg_from_jacoby(request: JacobyAromaticitySGRequest) -> dict:
++    def oil_sg_from_jacoby(request: JacobyAromaticitySGRequest) -> dict[str, Any]:
+         """Calculate oil specific gravity from molecular weight and Jacoby aromaticity.
+ 
+         **HYDROCARBON CHARACTERIZATION TOOL** - Estimates specific gravity
+@@ -1044,7 +1046,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def oil_twu_critical_properties(request: TwuPropertiesRequest) -> dict:
++    def oil_twu_critical_properties(request: TwuPropertiesRequest) -> dict[str, Any]:
+         """Calculate critical properties using Twu (1984) correlation.
+ 
+         **CRITICAL PROPERTIES ESTIMATION** - Most widely used method for
+@@ -1105,7 +1107,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def weighted_average_gas_sg(request: WeightedAverageGasSGRequest) -> dict:
++    def weighted_average_gas_sg(request: WeightedAverageGasSGRequest) -> dict[str, Any]:
+         """Calculate weighted average gas specific gravity from separator stages.
+ 
+         **SURFACE FACILITIES CALCULATION** - Combines gas gravities from
+@@ -1147,7 +1149,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def stock_tank_incremental_gor(request: StockTankGORRequest) -> dict:
++    def stock_tank_incremental_gor(request: StockTankGORRequest) -> dict[str, Any]:
+         """Calculate incremental GOR from separator to stock tank.
+ 
+         **SEPARATOR DESIGN TOOL** - Estimates gas evolved between
+@@ -1182,7 +1184,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def validate_gas_gravities(request: CheckGasSGsRequest) -> dict:
++    def validate_gas_gravities(request: CheckGasSGsRequest) -> dict[str, Any]:
+         """Validate and impute missing gas gravities.
+ 
+         **DATA VALIDATION TOOL** - Checks consistency of gas gravities
+@@ -1224,7 +1226,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def oil_harmonize_pvt(request: OilHarmonizeRequest) -> dict:
++    def oil_harmonize_pvt(request: OilHarmonizeRequest) -> dict[str, Any]:
+         """Auto-harmonize oil PVT parameters for internal consistency.
+ 
+         **PVT CALIBRATION TOOL** - Resolves consistent Pb, Rsb, rsb_frac, and vis_frac
+@@ -1274,7 +1276,7 @@ def register_oil_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def create_oil_pvt(request: OilPVTRequest) -> dict:
++    def create_oil_pvt(request: OilPVTRequest) -> dict[str, Any]:
+         """Create an oil PVT object and compute properties at specified pressures.
+ 
+         **OIL PVT CHARACTERIZATION TOOL** - Creates a reusable oil PVT object that
+diff --git a/src/pyrestoolbox_mcp/tools/recommend_tools.py b/src/pyrestoolbox_mcp/tools/recommend_tools.py
+index 33319a9..903e0e2 100644
+--- a/src/pyrestoolbox_mcp/tools/recommend_tools.py
++++ b/src/pyrestoolbox_mcp/tools/recommend_tools.py
+@@ -1,7 +1,9 @@
+-"""Method Recommendation tools for FastMCP."""
++"""Method Recommendation tools for MCPServer."""
++
++from typing import Any
+ 
+ import pyrestoolbox.recommend as recommend
+-from fastmcp import FastMCP
++from mcp.server.mcpserver import MCPServer
+ 
+ from ..models.recommend_models import (
+     RecommendMethodsRequest,
+@@ -11,7 +13,7 @@ from ..models.recommend_models import (
+ )
+ 
+ 
+-def _format_recommendation(rec) -> dict:
++def _format_recommendation(rec) -> dict[str, Any]:
+     """Convert a MethodRecommendation to a dictionary."""
+     return {
+         "category": rec.category,
+@@ -22,11 +24,11 @@ def _format_recommendation(rec) -> dict:
+     }
+ 
+ 
+-def register_recommend_tools(mcp: FastMCP) -> None:
++def register_recommend_tools(mcp: MCPServer) -> None:
+     """Register all method recommendation tools with the MCP server."""
+ 
+     @mcp.tool()
+-    def recommend_methods(request: RecommendMethodsRequest) -> dict:
++    def recommend_methods(request: RecommendMethodsRequest) -> dict[str, Any]:
+         """Recommend the best PVT and VLP correlations for given fluid properties.
+ 
+         **METHOD SELECTION TOOL** - Analyzes gas composition, oil gravity, and well
+@@ -60,7 +62,7 @@ def register_recommend_tools(mcp: FastMCP) -> None:
+         return {key: _format_recommendation(rec) for key, rec in recs.items()}
+ 
+     @mcp.tool()
+-    def recommend_gas_methods(request: RecommendGasMethodsRequest) -> dict:
++    def recommend_gas_methods(request: RecommendGasMethodsRequest) -> dict[str, Any]:
+         """Recommend Z-factor and critical property methods for a gas composition.
+ 
+         **METHOD SELECTION TOOL** - Based on gas SG and contaminant content, recommends
+@@ -82,7 +84,7 @@ def register_recommend_tools(mcp: FastMCP) -> None:
+         return {key: _format_recommendation(rec) for key, rec in recs.items()}
+ 
+     @mcp.tool()
+-    def recommend_oil_methods(request: RecommendOilMethodsRequest) -> dict:
++    def recommend_oil_methods(request: RecommendOilMethodsRequest) -> dict[str, Any]:
+         """Recommend oil PVT correlation methods based on API gravity.
+ 
+         **METHOD SELECTION TOOL** - Returns recommendations for bubble point,
+@@ -97,7 +99,7 @@ def register_recommend_tools(mcp: FastMCP) -> None:
+         return {key: _format_recommendation(rec) for key, rec in recs.items()}
+ 
+     @mcp.tool()
+-    def recommend_vlp_method(request: RecommendVLPMethodRequest) -> dict:
++    def recommend_vlp_method(request: RecommendVLPMethodRequest) -> dict[str, Any]:
+         """Recommend VLP multiphase flow correlation.
+ 
+         **METHOD SELECTION TOOL** - Returns the best VLP method based on
+diff --git a/src/pyrestoolbox_mcp/tools/sensitivity_tools.py b/src/pyrestoolbox_mcp/tools/sensitivity_tools.py
+index be79211..1927a7a 100644
+--- a/src/pyrestoolbox_mcp/tools/sensitivity_tools.py
++++ b/src/pyrestoolbox_mcp/tools/sensitivity_tools.py
+@@ -1,9 +1,11 @@
+-"""Sensitivity Analysis tools for FastMCP."""
++"""Sensitivity Analysis tools for MCPServer."""
++
++from typing import Any
+ 
+ import numpy as np
+ import pyrestoolbox as rtb
+ import pyrestoolbox.sensitivity as sensitivity
+-from fastmcp import FastMCP
++from mcp.server.mcpserver import MCPServer
+ 
+ from ..models.sensitivity_models import SweepRequest, TornadoRequest
+ 
+@@ -42,11 +44,11 @@ def _serialize_result(val):
+     return str(val)
+ 
+ 
+-def register_sensitivity_tools(mcp: FastMCP) -> None:
++def register_sensitivity_tools(mcp: MCPServer) -> None:
+     """Register all sensitivity analysis tools with the MCP server."""
+ 
+     @mcp.tool()
+-    def parameter_sweep(request: SweepRequest) -> dict:
++    def parameter_sweep(request: SweepRequest) -> dict[str, Any]:
+         """Sweep a single parameter across a range of values for any pyResToolbox function.
+ 
+         **SENSITIVITY ANALYSIS TOOL** - Evaluates a function at each value of a varied
+@@ -89,7 +91,7 @@ def register_sensitivity_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def tornado_sensitivity(request: TornadoRequest) -> dict:
++    def tornado_sensitivity(request: TornadoRequest) -> dict[str, Any]:
+         """Compute tornado-chart sensitivities for multiple parameters.
+ 
+         **SENSITIVITY ANALYSIS TOOL** - Evaluates a function at low and high values
+diff --git a/src/pyrestoolbox_mcp/tools/simtools_tools.py b/src/pyrestoolbox_mcp/tools/simtools_tools.py
+index 4f17ca9..182b756 100644
+--- a/src/pyrestoolbox_mcp/tools/simtools_tools.py
++++ b/src/pyrestoolbox_mcp/tools/simtools_tools.py
+@@ -1,9 +1,11 @@
+-"""Simulation tools for FastMCP."""
++"""Simulation tools for MCPServer."""
++
++from typing import Any
+ 
+ import numpy as np
+ import pyrestoolbox.simtools as simtools
+ from pyrestoolbox.classes import kr_family, kr_table
+-from fastmcp import FastMCP
++from mcp.server.mcpserver import MCPServer
+ 
+ from ..models.simtools_models import (
+     RelPermTableRequest,
+@@ -20,11 +22,11 @@ from ..models.simtools_models import (
+ )
+ 
+ 
+-def register_simtools_tools(mcp: FastMCP) -> None:
++def register_simtools_tools(mcp: MCPServer) -> None:
+     """Register all simulation tools with the MCP server."""
+ 
+     @mcp.tool()
+-    def generate_rel_perm_table(request: RelPermTableRequest) -> dict:
++    def generate_rel_perm_table(request: RelPermTableRequest) -> dict[str, Any]:
+         """Generate relative permeability table for reservoir simulation.
+ 
+         **CRITICAL SIMULATION TOOL** - Creates saturation-dependent relative permeability
+@@ -230,7 +232,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def generate_aquifer_influence(request: InfluenceTableRequest) -> dict:
++    def generate_aquifer_influence(request: InfluenceTableRequest) -> dict[str, Any]:
+         """Generate Van Everdingen & Hurst aquifer influence functions.
+ 
+         **CRITICAL AQUIFER MODELING TOOL** - Creates dimensionless aquifer influence
+@@ -339,7 +341,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def rachford_rice_flash(request: RachfordRiceRequest) -> dict:
++    def rachford_rice_flash(request: RachfordRiceRequest) -> dict[str, Any]:
+         """Solve Rachford-Rice equation for vapor-liquid equilibrium.
+ 
+         **PHASE BEHAVIOR TOOL** - Calculates vapor fraction (beta) and phase compositions
+@@ -432,7 +434,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def extract_eclipse_problem_cells(request: ExtractProblemCellsRequest) -> dict:
++    def extract_eclipse_problem_cells(request: ExtractProblemCellsRequest) -> dict[str, Any]:
+         """Extract convergence problem cells from ECLIPSE/Intersect PRT file.
+ 
+         **SIMULATION DIAGNOSTICS TOOL** - Parse ECLIPSE/Intersect PRT output
+@@ -528,7 +530,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
+             }
+ 
+     @mcp.tool()
+-    def validate_simulation_deck(request: ZipSimDeckRequest) -> dict:
++    def validate_simulation_deck(request: ZipSimDeckRequest) -> dict[str, Any]:
+         """Validate and process ECLIPSE simulation deck with INCLUDE files.
+ 
+         **DECK MANAGEMENT TOOL** - Recursively process ECLIPSE/Intersect
+@@ -619,7 +621,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
+             }
+ 
+     @mcp.tool()
+-    def generate_black_oil_table_og(request: BlackOilTableRequest2) -> dict:
++    def generate_black_oil_table_og(request: BlackOilTableRequest2) -> dict[str, Any]:
+         """Generate oil-gas black oil PVT tables (PVTO/PVDO + PVDG).
+ 
+         **SIMULATION TABLE TOOL** - Creates combined oil-gas PVT tables for reservoir
+@@ -676,7 +678,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
+         return response
+ 
+     @mcp.tool()
+-    def generate_pvtw_table(request: PVTWTableRequest) -> dict:
++    def generate_pvtw_table(request: PVTWTableRequest) -> dict[str, Any]:
+         """Generate PVTW water PVT table for reservoir simulation.
+ 
+         **SIMULATION TABLE TOOL** - Creates PVTW keyword data for ECLIPSE/Intersect,
+@@ -719,7 +721,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
+         return response
+ 
+     @mcp.tool()
+-    def fit_relative_permeability(request: FitRelPermRequest) -> dict:
++    def fit_relative_permeability(request: FitRelPermRequest) -> dict[str, Any]:
+         """Fit relative permeability curve to measured data.
+ 
+         **SCAL ANALYSIS TOOL** - Fits Corey, LET, or Jerauld model to measured
+@@ -755,7 +757,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
+         return response
+ 
+     @mcp.tool()
+-    def fit_relative_permeability_best(request: FitRelPermBestRequest) -> dict:
++    def fit_relative_permeability_best(request: FitRelPermBestRequest) -> dict[str, Any]:
+         """Find best-fit relative permeability model from all available families.
+ 
+         **SCAL ANALYSIS TOOL** - Compares Corey, LET, and Jerauld fits to measured
+@@ -792,7 +794,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
+         return _serialize(result)
+ 
+     @mcp.tool()
+-    def evaluate_jerauld(request: JerauldRequest) -> dict:
++    def evaluate_jerauld(request: JerauldRequest) -> dict[str, Any]:
+         """Evaluate Jerauld relative permeability model.
+ 
+         **SCAL UTILITY** - Computes normalized relative permeability using the
+@@ -815,7 +817,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
+         }
+ 
+     @mcp.tool()
+-    def check_let_physical(request: IsLETPhysicalRequest) -> dict:
++    def check_let_physical(request: IsLETPhysicalRequest) -> dict[str, Any]:
+         """Check if LET parameters produce physically valid relative permeability.
+ 
+         **SCAL VALIDATION TOOL** - Verifies that LET parameters produce monotonically
+diff --git a/test_server.py b/test_server.py
+index 430ee8f..9a04bb0 100644
+--- a/test_server.py
++++ b/test_server.py
+@@ -12,11 +12,11 @@ try:
+     print(f"\nServer Name: {mcp.name}")
+     print("\nServer imported and initialized successfully!")
+     print("\nTo run the server, use:")
+-    print("  fastmcp run server.py")
++    print("  python server.py")
+     print("\nTo integrate with Claude Desktop, add to config:")
+     print('  "pyrestoolbox": {')
+-    print('    "command": "fastmcp",')
+-    print('    "args": ["run", "/path/to/pyrestoolbox-mcp/server.py"]')
++    print('    "command": "python",')
++    print('    "args": ["/path/to/pyrestoolbox-mcp/server.py"]')
+     print('  }')
+     print("\n" + "=" * 80)
+     print("Test PASSED!")
+diff --git a/test_tools.py b/test_tools.py
+index 9979787..c37cb31 100644
+--- a/test_tools.py
++++ b/test_tools.py
+@@ -18,7 +18,7 @@ and is expected to fail until the upstream library is fixed.
+ import sys
+ import warnings
+ import asyncio
+-from fastmcp.client import Client
++from mcp import Client
+ from pyrestoolbox_mcp import mcp
+ 
+ # Suppress pkg_resources deprecation warning from pyrestoolbox
+@@ -86,6 +86,8 @@ async def test_all_tools():
+         for tool_name, params in oil_tools:
+             try:
+                 result = await client.call_tool(tool_name, params)
++                if result.is_error:
++                    raise RuntimeError(result.content[0].text)
+                 print(f"✓ {tool_name}")
+                 tests_passed += 1
+             except Exception as e:
+@@ -134,6 +136,8 @@ async def test_all_tools():
+         for tool_name, params in gas_tools:
+             try:
+                 result = await client.call_tool(tool_name, params)
++                if result.is_error:
++                    raise RuntimeError(result.content[0].text)
+                 print(f"✓ {tool_name}")
+                 tests_passed += 1
+             except Exception as e:
+@@ -168,6 +172,8 @@ async def test_all_tools():
+         for tool_name, params in inflow_tools:
+             try:
+                 result = await client.call_tool(tool_name, params)
++                if result.is_error:
++                    raise RuntimeError(result.content[0].text)
+                 print(f"✓ {tool_name}")
+                 tests_passed += 1
+             except Exception as e:
+@@ -198,6 +204,8 @@ async def test_all_tools():
+         for tool_name, params in simtools_tools:
+             try:
+                 result = await client.call_tool(tool_name, params)
++                if result.is_error:
++                    raise RuntimeError(result.content[0].text)
+                 print(f"✓ {tool_name}")
+                 tests_passed += 1
+             except Exception as e:
+@@ -221,6 +229,8 @@ async def test_all_tools():
+         for tool_name, params in brine_tools:
+             try:
+                 result = await client.call_tool(tool_name, params)
++                if result.is_error:
++                    raise RuntimeError(result.content[0].text)
+                 print(f"✓ {tool_name}")
+                 tests_passed += 1
+             except Exception as e:
+@@ -248,6 +258,8 @@ async def test_all_tools():
+         for tool_name, params in layer_tools:
+             try:
+                 result = await client.call_tool(tool_name, params)
++                if result.is_error:
++                    raise RuntimeError(result.content[0].text)
+                 print(f"✓ {tool_name}")
+                 tests_passed += 1
+             except Exception as e:
+@@ -266,6 +278,8 @@ async def test_all_tools():
+         for tool_name, params in library_tools:
+             try:
+                 result = await client.call_tool(tool_name, params)
++                if result.is_error:
++                    raise RuntimeError(result.content[0].text)
+                 print(f"✓ {tool_name}")
+                 tests_passed += 1
+             except Exception as e:
+diff --git a/tests/conftest.py b/tests/conftest.py
+index 3f5f5cd..18ef77b 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -1,10 +1,16 @@
+ """Pytest configuration and fixtures for MCP server tests."""
+ 
+ import pytest
+-from fastmcp.client import Client
++from mcp import Client
+ from pyrestoolbox_mcp import mcp
+ 
+ 
++@pytest.fixture
++def anyio_backend():
++    """Run async tests on asyncio only."""
++    return "asyncio"
++
++
+ @pytest.fixture
+ async def mcp_client():
+     """Create an MCP client for testing."""
+diff --git a/tests/test_brine_new.py b/tests/test_brine_new.py
+index fabf0f0..996b7fd 100644
+--- a/tests/test_brine_new.py
++++ b/tests/test_brine_new.py
+@@ -3,7 +3,7 @@
+ import pytest
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_soreide_whitson_vle(mcp_client):
+     """Test Soreide-Whitson VLE brine calculation."""
+     result = await mcp_client.call_tool(
+@@ -18,7 +18,7 @@ async def test_soreide_whitson_vle(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert "solution_gor_by_component" in result
+     assert "solution_gor_total" in result
+     assert result["solution_gor_total"] > 0
+@@ -28,7 +28,7 @@ async def test_soreide_whitson_vle(mcp_client):
+     assert result["method"] == "Soreide-Whitson (1992) VLE"
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_brine_properties_with_metric(mcp_client):
+     """Test brine properties with metric units."""
+     result = await mcp_client.call_tool(
+@@ -42,7 +42,7 @@ async def test_brine_properties_with_metric(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert "formation_volume_factor" in result
+     assert "density" in result
+     assert "units" in result
+diff --git a/tests/test_dca_tools.py b/tests/test_dca_tools.py
+index 32b1af9..7cd5666 100644
+--- a/tests/test_dca_tools.py
++++ b/tests/test_dca_tools.py
+@@ -3,7 +3,7 @@
+ import pytest
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_arps_rate(mcp_client):
+     """Test Arps decline rate calculation."""
+     result = await mcp_client.call_tool(
+@@ -17,13 +17,13 @@ async def test_arps_rate(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert "rate" in result
+     rates = result["rate"]
+     assert len(rates) == 7
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_arps_cumulative(mcp_client):
+     """Test Arps cumulative production calculation."""
+     result = await mcp_client.call_tool(
+@@ -37,14 +37,14 @@ async def test_arps_cumulative(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert "cumulative" in result
+     cum = result["cumulative"]
+     assert len(cum) == 5
+     assert cum[-1] > cum[0]
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_estimated_ultimate_recovery(mcp_client):
+     """Test EUR calculation."""
+     result = await mcp_client.call_tool(
+@@ -58,12 +58,12 @@ async def test_estimated_ultimate_recovery(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert "eur" in result
+     assert result["eur"] > 0
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_fit_decline(mcp_client):
+     """Test decline curve fitting."""
+     result = await mcp_client.call_tool(
+@@ -75,7 +75,7 @@ async def test_fit_decline(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert "qi" in result
+     assert "di" in result
+     assert result["qi"] > 0
+diff --git a/tests/test_gas_tools.py b/tests/test_gas_tools.py
+index 6f769f0..5133715 100644
+--- a/tests/test_gas_tools.py
++++ b/tests/test_gas_tools.py
+@@ -3,7 +3,7 @@
+ import pytest
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_gas_z_factor(mcp_client, sample_gas_params):
+     """Test gas Z-factor calculation."""
+     result = await mcp_client.call_tool(
+@@ -20,7 +20,7 @@ async def test_gas_z_factor(mcp_client, sample_gas_params):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+ 
+     assert "value" in result
+     assert isinstance(result["value"], float)
+@@ -29,7 +29,7 @@ async def test_gas_z_factor(mcp_client, sample_gas_params):
+     assert result["units"] == "dimensionless"
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_gas_z_factor_array(mcp_client, sample_gas_params):
+     """Test gas Z-factor calculation with array input."""
+     pressures = [1000.0, 2000.0, 3000.0, 4000.0]
+@@ -48,7 +48,7 @@ async def test_gas_z_factor_array(mcp_client, sample_gas_params):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+ 
+     assert "value" in result
+     assert isinstance(result["value"], list)
+@@ -56,7 +56,7 @@ async def test_gas_z_factor_array(mcp_client, sample_gas_params):
+     assert all(0 < v <= 2.0 for v in result["value"])
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_gas_critical_properties(mcp_client, sample_gas_params):
+     """Test gas critical properties calculation."""
+     result = await mcp_client.call_tool(
+@@ -71,7 +71,7 @@ async def test_gas_critical_properties(mcp_client, sample_gas_params):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+ 
+     assert "value" in result
+     assert isinstance(result["value"], dict)
+@@ -83,7 +83,7 @@ async def test_gas_critical_properties(mcp_client, sample_gas_params):
+     assert result["units"]["pc"] == "psia"
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_gas_formation_volume_factor(mcp_client, sample_gas_params):
+     """Test gas FVF calculation."""
+     result = await mcp_client.call_tool(
+@@ -100,7 +100,7 @@ async def test_gas_formation_volume_factor(mcp_client, sample_gas_params):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+ 
+     assert "value" in result
+     assert isinstance(result["value"], float)
+@@ -108,7 +108,7 @@ async def test_gas_formation_volume_factor(mcp_client, sample_gas_params):
+     assert result["units"] == "rcf/scf"
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_gas_viscosity(mcp_client, sample_gas_params):
+     """Test gas viscosity calculation."""
+     result = await mcp_client.call_tool(
+@@ -125,7 +125,7 @@ async def test_gas_viscosity(mcp_client, sample_gas_params):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+ 
+     assert "value" in result
+     assert isinstance(result["value"], float)
+@@ -133,7 +133,7 @@ async def test_gas_viscosity(mcp_client, sample_gas_params):
+     assert result["units"] == "cP"
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_gas_density(mcp_client, sample_gas_params):
+     """Test gas density calculation."""
+     result = await mcp_client.call_tool(
+@@ -150,7 +150,7 @@ async def test_gas_density(mcp_client, sample_gas_params):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+ 
+     assert "value" in result
+     assert isinstance(result["value"], float)
+@@ -158,7 +158,7 @@ async def test_gas_density(mcp_client, sample_gas_params):
+     assert result["units"] == "lb/cuft"
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_gas_compressibility(mcp_client, sample_gas_params):
+     """Test gas compressibility calculation."""
+     result = await mcp_client.call_tool(
+@@ -175,7 +175,7 @@ async def test_gas_compressibility(mcp_client, sample_gas_params):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+ 
+     assert "value" in result
+     assert isinstance(result["value"], float)
+@@ -183,7 +183,7 @@ async def test_gas_compressibility(mcp_client, sample_gas_params):
+     assert result["units"] == "1/psi"
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_gas_with_impurities(mcp_client):
+     """Test gas calculations with non-hydrocarbon impurities."""
+     result = await mcp_client.call_tool(
+@@ -200,7 +200,7 @@ async def test_gas_with_impurities(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+ 
+     assert "value" in result
+     assert isinstance(result["value"], float)
+diff --git a/tests/test_geomech_tools.py b/tests/test_geomech_tools.py
+index b434206..77d2baa 100644
+--- a/tests/test_geomech_tools.py
++++ b/tests/test_geomech_tools.py
+@@ -3,7 +3,7 @@
+ import pytest
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_vertical_stress_onshore(mcp_client):
+     """Test onshore vertical stress calculation."""
+     result = await mcp_client.call_tool(
+@@ -17,14 +17,14 @@ async def test_vertical_stress_onshore(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert "value" in result
+     assert "gradient" in result
+     assert result["value"] > 0
+     assert 0.9 < result["gradient"] < 1.1
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_vertical_stress_offshore(mcp_client):
+     """Test offshore vertical stress with water column."""
+     result = await mcp_client.call_tool(
+@@ -38,12 +38,12 @@ async def test_vertical_stress_offshore(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert result["value"] > 0
+     assert 0.8 < result["gradient"] < 1.0
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_pore_pressure_eaton_sonic(mcp_client):
+     """Test Eaton's method with sonic data showing overpressure."""
+     result = await mcp_client.call_tool(
+@@ -59,13 +59,13 @@ async def test_pore_pressure_eaton_sonic(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert result["value"] > 0
+     assert result["gradient"] > 0.465
+     assert result["overpressure"] > 0
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_pore_pressure_eaton_resistivity(mcp_client):
+     """Test Eaton's method with resistivity data."""
+     result = await mcp_client.call_tool(
+@@ -81,12 +81,12 @@ async def test_pore_pressure_eaton_resistivity(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert result["value"] > 0
+     assert result["gradient"] > 0
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_effective_stress_scalar(mcp_client):
+     """Test effective stress with scalar inputs."""
+     result = await mcp_client.call_tool(
+@@ -99,12 +99,12 @@ async def test_effective_stress_scalar(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert isinstance(result["value"], float)
+     assert abs(result["value"] - 5720.0) < 100
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_effective_stress_array(mcp_client):
+     """Test effective stress with array inputs."""
+     result = await mcp_client.call_tool(
+@@ -117,13 +117,13 @@ async def test_effective_stress_array(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert isinstance(result["value"], list)
+     assert len(result["value"]) == 3
+     assert all(v > 0 for v in result["value"])
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_horizontal_stress_normal(mcp_client):
+     """Test horizontal stress in normal faulting regime."""
+     result = await mcp_client.call_tool(
+@@ -138,13 +138,13 @@ async def test_horizontal_stress_normal(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert result["sigma_h_min"] > 0
+     assert result["sigma_h_max"] >= result["sigma_h_min"]
+     assert result["stress_regime"] == "normal"
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_horizontal_stress_strike_slip(mcp_client):
+     """Test horizontal stress in strike-slip regime."""
+     result = await mcp_client.call_tool(
+@@ -159,11 +159,11 @@ async def test_horizontal_stress_strike_slip(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert result["stress_regime"] == "strike-slip"
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_elastic_moduli_E_nu(mcp_client):
+     """Test conversion from Young's modulus and Poisson's ratio."""
+     result = await mcp_client.call_tool(
+@@ -175,7 +175,7 @@ async def test_elastic_moduli_E_nu(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert all(
+         k in result
+         for k in [
+@@ -192,7 +192,7 @@ async def test_elastic_moduli_E_nu(mcp_client):
+     assert result["bulk_modulus"] > 0
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_elastic_moduli_K_G(mcp_client):
+     """Test conversion from bulk and shear moduli."""
+     result = await mcp_client.call_tool(
+@@ -204,12 +204,12 @@ async def test_elastic_moduli_K_G(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert result["youngs_modulus"] > 0
+     assert 0 < result["poisson_ratio"] < 0.5
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_rock_strength_mohr_coulomb(mcp_client):
+     """Test Mohr-Coulomb failure criterion."""
+     result = await mcp_client.call_tool(
+@@ -222,14 +222,14 @@ async def test_rock_strength_mohr_coulomb(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert result["max_principal_stress"] > 0
+     assert result["unconfined_strength"] > 0
+     assert result["q_factor"] > 1.0
+     assert result["shear_strength"] > 500.0
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_dynamic_to_static_moduli(mcp_client):
+     """Test Eissa-Kazi correlation for sandstone."""
+     result = await mcp_client.call_tool(
+@@ -243,13 +243,13 @@ async def test_dynamic_to_static_moduli(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert result["static_youngs"] < 1500000.0
+     assert result["static_poisson"] < 0.20
+     assert 0.4 < result["correction_factor"] < 0.8
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_breakout_width(mcp_client):
+     """Test breakout calculation for stable wellbore."""
+     result = await mcp_client.call_tool(
+@@ -266,13 +266,13 @@ async def test_breakout_width(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert "breakout_width" in result
+     assert "failure_status" in result
+     assert result["breakout_width"] >= 0
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_fracture_gradient_eaton(mcp_client):
+     """Test fracture gradient using Eaton method."""
+     result = await mcp_client.call_tool(
+@@ -287,13 +287,13 @@ async def test_fracture_gradient_eaton(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert result["fracture_pressure"] > 4680.0
+     assert 0.5 < result["fracture_gradient"] < 1.0
+     assert result["equivalent_mud_weight"] > 0
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_mud_weight_window(mcp_client):
+     """Test safe mud weight window."""
+     result = await mcp_client.call_tool(
+@@ -308,12 +308,12 @@ async def test_mud_weight_window(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert result["max_mud_weight"] > result["min_mud_weight"]
+     assert result["window_width"] > 0
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_critical_mud_weight(mcp_client):
+     """Test critical mud weight for collapse prevention."""
+     result = await mcp_client.call_tool(
+@@ -331,12 +331,12 @@ async def test_critical_mud_weight(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert result["critical_mud_weight"] > 0
+     assert result["collapse_pressure"] > 4680.0
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_reservoir_compaction(mcp_client):
+     """Test reservoir compaction from pressure depletion."""
+     result = await mcp_client.call_tool(
+@@ -351,14 +351,14 @@ async def test_reservoir_compaction(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert result["compaction"] > 0
+     assert result["subsidence"] > 0
+     assert result["subsidence"] < result["compaction"]
+     assert result["strain"] > 0
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_pore_compressibility(mcp_client):
+     """Test pore compressibility from elastic moduli."""
+     result = await mcp_client.call_tool(
+@@ -372,13 +372,13 @@ async def test_pore_compressibility(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert result["pore_compressibility"] > 0
+     assert result["bulk_compressibility"] > 0
+     assert result["pore_compressibility"] > result["bulk_compressibility"]
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_leak_off_pressure(mcp_client):
+     """Test LOT analysis."""
+     result = await mcp_client.call_tool(
+@@ -393,14 +393,14 @@ async def test_leak_off_pressure(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert result["sigma_h_min"] > 0
+     assert result["sigma_h_min"] > 4680.0
+     assert result["fracture_gradient"] > 0
+     assert result["breakdown_pressure"] is not None
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_fracture_width_pkn(mcp_client):
+     """Test PKN fracture width model."""
+     result = await mcp_client.call_tool(
+@@ -416,13 +416,13 @@ async def test_fracture_width_pkn(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert result["avg_width"] > 0
+     assert result["max_width"] > result["avg_width"]
+     assert result["model_used"] == "PKN"
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_fracture_width_kgd(mcp_client):
+     """Test KGD fracture width model."""
+     result = await mcp_client.call_tool(
+@@ -438,7 +438,7 @@ async def test_fracture_width_kgd(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert result["avg_width"] > 0
+     assert result["max_width"] > result["avg_width"]
+     assert result["model_used"] == "KGD"
+diff --git a/tests/test_matbal_tools.py b/tests/test_matbal_tools.py
+index 66160f6..9ffffcb 100644
+--- a/tests/test_matbal_tools.py
++++ b/tests/test_matbal_tools.py
+@@ -3,7 +3,7 @@
+ import pytest
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_gas_material_balance(mcp_client):
+     """Test gas material balance (P/Z analysis)."""
+     result = await mcp_client.call_tool(
+@@ -17,7 +17,7 @@ async def test_gas_material_balance(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert "ogip" in result
+     assert result["ogip"] > 0
+     assert "pz_values" in result
+diff --git a/tests/test_mcpserver.py b/tests/test_mcpserver.py
+new file mode 100644
+index 0000000..a0930f8
+--- /dev/null
++++ b/tests/test_mcpserver.py
+@@ -0,0 +1,15 @@
++"""Behaviour that must survive the move from FastMCP to MCPServer."""
++
++
++async def test_every_tool_has_structured_output(mcp_client):
++    tools = (await mcp_client.list_tools()).tools
++    assert [t.name for t in tools if t.output_schema is None] == []
++
++
++async def test_failed_calculation_explains_itself(mcp_client):
++    result = await mcp_client.call_tool(
++        "validate_gas_gravities",
++        {"request": {"rsp": 700.0, "rst": 100.0, "sg_st": 1.2}},
++    )
++    assert result.is_error
++    assert "must be positive" in result.content[0].text
+diff --git a/tests/test_nodal_tools.py b/tests/test_nodal_tools.py
+index c4faf22..52bcef6 100644
+--- a/tests/test_nodal_tools.py
++++ b/tests/test_nodal_tools.py
+@@ -30,7 +30,7 @@ def sample_reservoir():
+     }
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_flowing_bhp(mcp_client, sample_completion):
+     """Test flowing BHP calculation."""
+     result = await mcp_client.call_tool(
+@@ -45,12 +45,12 @@ async def test_flowing_bhp(mcp_client, sample_completion):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert "fbhp" in result
+     assert result["fbhp"] > 500  # BHP should be > THP
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_ipr_curve(mcp_client, sample_reservoir):
+     """Test IPR curve generation."""
+     result = await mcp_client.call_tool(
+@@ -64,7 +64,7 @@ async def test_ipr_curve(mcp_client, sample_reservoir):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert "pwf" in result
+     assert "rate" in result
+     assert len(result["pwf"]) == len(result["rate"])
+diff --git a/tests/test_oil_tools.py b/tests/test_oil_tools.py
+index 1c86b3e..b40ab83 100644
+--- a/tests/test_oil_tools.py
++++ b/tests/test_oil_tools.py
+@@ -3,7 +3,7 @@
+ import pytest
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_oil_bubble_point(mcp_client, sample_oil_params):
+     """Test bubble point pressure calculation."""
+     result = await mcp_client.call_tool(
+@@ -18,7 +18,7 @@ async def test_oil_bubble_point(mcp_client, sample_oil_params):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+ 
+     assert "value" in result
+     assert isinstance(result["value"], float)
+@@ -27,7 +27,7 @@ async def test_oil_bubble_point(mcp_client, sample_oil_params):
+     assert result["units"] == "psia"
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_oil_solution_gor(mcp_client, sample_oil_params):
+     """Test solution GOR calculation."""
+     result = await mcp_client.call_tool(
+@@ -44,7 +44,7 @@ async def test_oil_solution_gor(mcp_client, sample_oil_params):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+ 
+     assert "value" in result
+     assert isinstance(result["value"], float)
+@@ -52,7 +52,7 @@ async def test_oil_solution_gor(mcp_client, sample_oil_params):
+     assert result["units"] == "scf/stb"
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_oil_solution_gor_array(mcp_client, sample_oil_params):
+     """Test solution GOR calculation with array input."""
+     pressures = [2000.0, 3000.0, 4000.0]
+@@ -71,7 +71,7 @@ async def test_oil_solution_gor_array(mcp_client, sample_oil_params):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+ 
+     assert "value" in result
+     assert isinstance(result["value"], list)
+@@ -79,7 +79,7 @@ async def test_oil_solution_gor_array(mcp_client, sample_oil_params):
+     assert all(v >= 0 for v in result["value"])
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_oil_formation_volume_factor(mcp_client, sample_oil_params):
+     """Test oil FVF calculation."""
+     result = await mcp_client.call_tool(
+@@ -97,7 +97,7 @@ async def test_oil_formation_volume_factor(mcp_client, sample_oil_params):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+ 
+     assert "value" in result
+     assert isinstance(result["value"], float)
+@@ -105,7 +105,7 @@ async def test_oil_formation_volume_factor(mcp_client, sample_oil_params):
+     assert result["units"] == "rb/stb"
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_oil_viscosity(mcp_client, sample_oil_params):
+     """Test oil viscosity calculation."""
+     result = await mcp_client.call_tool(
+@@ -122,7 +122,7 @@ async def test_oil_viscosity(mcp_client, sample_oil_params):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+ 
+     assert "value" in result
+     assert isinstance(result["value"], float)
+@@ -130,7 +130,7 @@ async def test_oil_viscosity(mcp_client, sample_oil_params):
+     assert result["units"] == "cP"
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_oil_density(mcp_client, sample_oil_params):
+     """Test oil density calculation."""
+     result = await mcp_client.call_tool(
+@@ -146,7 +146,7 @@ async def test_oil_density(mcp_client, sample_oil_params):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+ 
+     assert "value" in result
+     assert isinstance(result["value"], float)
+@@ -154,7 +154,7 @@ async def test_oil_density(mcp_client, sample_oil_params):
+     assert result["units"] == "lb/cuft"
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_oil_compressibility(mcp_client, sample_oil_params):
+     """Test oil compressibility calculation."""
+     result = await mcp_client.call_tool(
+@@ -171,7 +171,7 @@ async def test_oil_compressibility(mcp_client, sample_oil_params):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+ 
+     assert "value" in result
+     assert isinstance(result["value"], float)
+diff --git a/tests/test_recommend_tools.py b/tests/test_recommend_tools.py
+index 721412e..170a430 100644
+--- a/tests/test_recommend_tools.py
++++ b/tests/test_recommend_tools.py
+@@ -3,7 +3,7 @@
+ import pytest
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_recommend_gas_methods(mcp_client):
+     """Test gas method recommendation."""
+     result = await mcp_client.call_tool(
+@@ -17,11 +17,11 @@ async def test_recommend_gas_methods(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert "zmethod" in result or "cmethod" in result or "recommendations" in result
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_recommend_oil_methods(mcp_client):
+     """Test oil method recommendation."""
+     result = await mcp_client.call_tool(
+@@ -34,5 +34,5 @@ async def test_recommend_oil_methods(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert isinstance(result, dict)
+diff --git a/tests/test_simtools_new.py b/tests/test_simtools_new.py
+index c357a57..62e8ffd 100644
+--- a/tests/test_simtools_new.py
++++ b/tests/test_simtools_new.py
+@@ -3,7 +3,7 @@
+ import pytest
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_fit_relative_permeability(mcp_client):
+     """Test relative permeability curve fitting."""
+     result = await mcp_client.call_tool(
+@@ -19,11 +19,11 @@ async def test_fit_relative_permeability(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert isinstance(result, dict)
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_fit_relative_permeability_best(mcp_client):
+     """Test best-fit relative permeability model selection."""
+     result = await mcp_client.call_tool(
+@@ -38,11 +38,11 @@ async def test_fit_relative_permeability_best(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert isinstance(result, dict)
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_check_let_physical(mcp_client):
+     """Test LET physical validity check."""
+     result = await mcp_client.call_tool(
+@@ -56,12 +56,12 @@ async def test_check_let_physical(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert "is_physical" in result
+     assert isinstance(result["is_physical"], bool)
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_evaluate_jerauld(mcp_client):
+     """Test Jerauld relative permeability evaluation."""
+     result = await mcp_client.call_tool(
+@@ -74,12 +74,12 @@ async def test_evaluate_jerauld(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert "kr" in result
+     assert len(result["kr"]) == 6
+ 
+ 
+-@pytest.mark.asyncio
++@pytest.mark.anyio
+ async def test_generate_pvtw_table(mcp_client):
+     """Test PVTW table generation."""
+     result = await mcp_client.call_tool(
+@@ -93,5 +93,5 @@ async def test_generate_pvtw_table(mcp_client):
+             }
+         },
+     )
+-    result = result.data
++    result = result.structured_content
+     assert isinstance(result, dict)
+-- 
+2.43.0
+

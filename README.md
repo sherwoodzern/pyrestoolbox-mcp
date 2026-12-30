@@ -7,9 +7,9 @@
 **Power your AI assistants with industry-standard petroleum engineering calculations**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![Tests](https://img.shields.io/badge/tests-52%2F52%20passing-brightgreen.svg)](TEST_RESULTS.md)
-[![FastMCP](https://img.shields.io/badge/FastMCP-3.1+-purple.svg)](https://github.com/jlowin/fastmcp)
+[![MCP SDK](https://img.shields.io/badge/MCP_SDK-2.x-purple.svg)](https://github.com/modelcontextprotocol/python-sdk)
 [![Production Ready](https://img.shields.io/badge/production-ready-brightgreen.svg)](PRODUCTION_READY.md)
 
 [![Model Context Protocol](https://img.shields.io/badge/MCP-Compatible-green.svg)](https://modelcontextprotocol.io/)
@@ -20,7 +20,7 @@
 
 ---
 
-### 108 Production-Ready Tools | Field & Metric Units | Zero Configuration
+### 109 Production-Ready Tools | Field & Metric Units | Zero Configuration
 
 **PVT Analysis** • **Well Performance** • **Nodal Analysis** • **DCA** • **Material Balance** • **Simulation Support** • **Brine Properties** • **Geomechanics** • **Heterogeneity Analysis**
 
@@ -62,12 +62,12 @@ Claude will execute the calculations using industry-standard correlations and re
 
 ### Built On
 - **[pyResToolbox](https://github.com/mwburgoyne/pyResToolbox)** by Mark Burgoyne - Comprehensive Python library for reservoir engineering calculations
-- **[FastMCP](https://github.com/jlowin/fastmcp)** - Modern Python framework for building MCP servers
+- **[MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)** - Official SDK for building MCP servers
 - **[Model Context Protocol](https://modelcontextprotocol.io/)** by Anthropic - Standard for AI-application integration
 
 ### Key Features
 
-- **108 Production-Ready Tools** - All tools tested and validated
+- **109 Production-Ready Tools** - All tools tested and validated
 - **Industry-Standard Correlations** - Standing, Valko-McCain, Velarde, DAK, Beggs-Robinson, Corey, LET, and more
 - **Dual Unit Support** - Field units (psia, °F, ft) and Metric units (barsa, °C, m)
 - **Array Support** - Calculate properties at multiple pressures simultaneously
@@ -80,7 +80,7 @@ Claude will execute the calculations using industry-standard correlations and re
 
 ### Installation
 
-**Prerequisites:** Python 3.10+ (UV package manager recommended but optional)
+**Prerequisites:** Python 3.11+ (UV package manager recommended but optional)
 
 ```bash
 # 1. Clone the repository
@@ -92,8 +92,32 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 # 3. Setup and test
 make uv-install    # Creates venv and installs dependencies
-make uv-test       # Verifies all 108 tools work correctly
+make uv-test       # Verifies all 109 tools work correctly
 ```
+
+### Start the Server
+
+The server is built on `MCPServer` from the official MCP Python SDK. Start it with the `pyrestoolbox-mcp` command:
+
+```bash
+# STDIO (default) - for Claude Desktop and other local clients
+uv run pyrestoolbox-mcp
+
+# Streamable HTTP - serves http://127.0.0.1:8000/mcp
+uv run pyrestoolbox-mcp --transport http --port 8000
+
+# SSE (legacy clients)
+uv run pyrestoolbox-mcp --transport sse --port 8000
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--transport` | `stdio` | `stdio`, `http` (streamable HTTP) or `sse` |
+| `--host` | `127.0.0.1` | Bind address, `http` and `sse` only. Use `0.0.0.0` to accept remote connections |
+| `--port` | `8000` | Port, `http` and `sse` only |
+| `--debug` | off | Log decline curve calculation details (fitted `qi`/`di`, forecast steps) to stderr |
+
+`uv run python server.py`, `uv run python -m pyrestoolbox_mcp` and `make uv-server` start the same server and accept the same options. A STDIO server waits silently for a client on stdin; stop it with Ctrl+C.
 
 ### Connect to Claude Desktop
 
@@ -124,8 +148,7 @@ Get-Command uv | Select-Object -ExpandProperty Source
         "run",
         "--directory",
         "/absolute/path/to/pyrestoolbox-mcp",
-        "fastmcp",
-        "run",
+        "python",
         "server.py"
       ]
     }
@@ -147,8 +170,7 @@ Get-Command uv | Select-Object -ExpandProperty Source
         "run",
         "--directory",
         "/Users/john/projects/pyrestoolbox-mcp",
-        "fastmcp",
-        "run",
+        "python",
         "server.py"
       ]
     }
@@ -166,8 +188,7 @@ Get-Command uv | Select-Object -ExpandProperty Source
         "run",
         "--directory",
         "/home/john/projects/pyrestoolbox-mcp",
-        "fastmcp",
-        "run",
+        "python",
         "server.py"
       ]
     }
@@ -185,8 +206,7 @@ Get-Command uv | Select-Object -ExpandProperty Source
         "run",
         "--directory",
         "C:\\Users\\john\\projects\\pyrestoolbox-mcp",
-        "fastmcp",
-        "run",
+        "python",
         "server.py"
       ]
     }
@@ -200,7 +220,7 @@ Get-Command uv | Select-Object -ExpandProperty Source
 
 ### Add the AI Skill (Recommended)
 
-The `SKILL/` folder in this repository contains a pre-built skill that teaches your AI assistant exactly how to use all 108 tools — correct parameter names, valid method codes, validation constraints, and multi-step workflows.
+The `SKILL/` folder in this repository contains a pre-built skill that teaches your AI assistant exactly how to use all 109 tools — correct parameter names, valid method codes, validation constraints, and multi-step workflows.
 
 **What's included:**
 
@@ -208,7 +228,7 @@ The `SKILL/` folder in this repository contains a pre-built skill that teaches y
 |------|---------|
 | `SKILL/pyrestoolbox-mcp.skill` | Ready-to-install skill bundle (zip format) |
 | `SKILL/SKILL.md` | Skill definition with YAML front-matter trigger conditions |
-| `SKILL/tools-reference.md` | Complete parameter reference for all 108 tools |
+| `SKILL/tools-reference.md` | Complete parameter reference for all 109 tools |
 
 **Installation (Claude Code):**
 
@@ -555,15 +575,15 @@ Access complete unit documentation anytime by asking Claude: *"What units does p
 ```
 pyrestoolbox-mcp/
 ├── src/pyrestoolbox_mcp/
-│   ├── server.py              # Main MCP server (FastMCP)
+│   ├── server.py              # Main MCP server
 │   ├── config.py              # Server configuration & constants
-│   ├── tools/                 # 108 MCP tool implementations
+│   ├── tools/                 # 109 MCP tool implementations
 │   │   ├── oil_tools.py       # 19 oil PVT tools
 │   │   ├── gas_tools.py       # 15 gas PVT tools
 │   │   ├── inflow_tools.py    # 4 well performance tools
 │   │   ├── simtools_tools.py  # 11 simulation support tools
 │   │   ├── nodal_tools.py     # 6 nodal analysis / VLP tools
-│   │   ├── dca_tools.py       # 9 decline curve analysis tools
+│   │   ├── dca_tools.py       # 10 decline curve analysis tools
 │   │   ├── matbal_tools.py    # 2 material balance tools
 │   │   ├── brine_tools.py     # 3 brine property tools
 │   │   ├── geomech_tools.py   # 27 geomechanics tools
@@ -614,9 +634,9 @@ pyrestoolbox-mcp/
 
 ### How It Works
 
-1. **FastMCP Server** - Handles MCP protocol communication (STDIO, HTTP, SSE)
+1. **MCPServer** - Handles MCP protocol communication (STDIO, HTTP, SSE)
 2. **Pydantic Models** - Validate all inputs with descriptive error messages
-3. **Tool Layer** - 108 functions wrapping pyrestoolbox calculations
+3. **Tool Layer** - 109 functions wrapping pyrestoolbox calculations
 4. **pyRestToolbox** - Performs actual reservoir engineering calculations
 5. **Type Conversion** - Handles numpy/pandas/mpmath serialization for JSON
 
@@ -629,7 +649,7 @@ pyrestoolbox-mcp/
 | Inflow | 4 | Oil/gas rates for radial/linear flow, IPR generation |
 | Simulation | 11 | Relative permeability (Corey, LET, Jerauld), aquifer functions, flash, PVTW, black oil OG |
 | Nodal / VLP | 6 | Flowing BHP, IPR/VLP curves, operating point, VFPPROD/VFPINJ tables |
-| DCA | 9 | Arps decline, forecasting, EUR, Duong, ratio analysis |
+| DCA | 10 | Arps decline, model comparison, forecasting, EUR, Duong, ratio analysis |
 | Material Balance | 2 | Gas P/Z and oil Havlena-Odeh OOIP/OGIP estimation |
 | Brine | 3 | CH₄ and CO₂ saturated brine, Soreide-Whitson VLE |
 | Geomechanics | 27 | Stress, pore pressure, fracture gradient, wellbore stability, sand production |
@@ -658,8 +678,8 @@ This MCP server wraps **pyResToolbox v3.0.4**. The following table shows coverag
 | **Metric unit support** | **Full** | `metric: true` flag on all tools using Eclipse METRIC conventions |
 | **Simulation tables (PVDO/PVDG/PVTO/PVTW)** | **Full** | `generate_black_oil_table_og`, `generate_pvtw_table`, `black_oil_table` tools |
 | **Rel perm fitting (Corey, LET, Jerauld)** | **Full** | `fit_relative_permeability`, `fit_relative_permeability_best`, `evaluate_jerauld`, `check_let_physical` tools |
-| **Input validation & proper exceptions** | **Full** | Pydantic models with field constraints on all 108 tools |
-| **DCA (Arps, Duong, ratio analysis)** | **Full** | 9 DCA tools covering all decline types |
+| **Input validation & proper exceptions** | **Full** | Pydantic models with field constraints on all 109 tools |
+| **DCA (Arps, Duong, ratio analysis)** | **Full** | 10 DCA tools covering all decline types |
 | **Material Balance (gas P/Z, oil Havlena-Odeh)** | **Full** | `gas_material_balance`, `oil_material_balance` tools |
 
 ### Functions Not Exposed as MCP Tools
@@ -683,7 +703,7 @@ Some pyResToolbox functions are used internally but not exposed as standalone MC
 ### Running Tests
 
 ```bash
-# Quick validation (all 108 tools)
+# Quick validation (all 109 tools)
 make uv-test
 # or
 uv run python test_tools.py
@@ -820,45 +840,23 @@ While this server is designed for Claude Desktop integration, you can also use i
 
 ```python
 import asyncio
-from fastmcp.client import InMemoryTransport
+from mcp import Client
 from pyrestoolbox_mcp import mcp
 
 async def calculate_pvt():
-    transport = InMemoryTransport(mcp)
-
-    async with transport.get_client() as client:
-        # Calculate bubble point
-        pb_result = await client.call_tool(
+    async with Client(mcp) as client:
+        # Every tool takes one argument named "request"
+        result = await client.call_tool(
             "oil_bubble_point",
-            {
-                "api": 35.0,
-                "degf": 180.0,
-                "rsb": 800.0,
-                "sg_g": 0.75,
-                "method": "VALMC"
-            }
+            {"request": {"api": 35.0, "degf": 180.0, "rsb": 800.0, "sg_g": 0.75, "method": "VALMC"}},
         )
-        pb = pb_result['value']
-        print(f"Bubble Point: {pb:.2f} psia")
+        # Failed calls do not raise, so check is_error
+        if result.is_error:
+            raise RuntimeError(result.content[0].text)
+        print(f"Bubble point: {result.structured_content['value']:.2f} psia")
 
-        # Calculate Rs at multiple pressures
-        rs_result = await client.call_tool(
-            "oil_solution_gor",
-            {
-                "api": 35.0,
-                "degf": 180.0,
-                "p": [1000, 2000, 3000, pb, 4000],
-                "sg_g": 0.75,
-                "pb": pb,
-                "rsb": 800.0,
-                "method": "VELAR"
-            }
-        )
-        print(f"Rs values: {rs_result['value']}")
-
-        # Access configuration resources
         methods = await client.read_resource("config://methods")
-        print(f"Available methods:\n{methods.content}")
+        print(methods.contents[0].text)
 
 asyncio.run(calculate_pvt())
 ```
@@ -867,13 +865,13 @@ asyncio.run(calculate_pvt())
 
 ```bash
 # Start HTTP server
-uv run fastmcp run server.py --transport http --port 8000
+uv run pyrestoolbox-mcp --transport http --port 8000
 
 # Or using Docker
 docker-compose --profile http up -d
 ```
 
-Then connect using any MCP client or HTTP client supporting the MCP protocol.
+Then point any MCP client at `http://127.0.0.1:8000/mcp`. See [Start the Server](#start-the-server) for all options.
 
 ---
 
@@ -892,7 +890,7 @@ Then connect using any MCP client or HTTP client supporting the MCP protocol.
 
 **UV sync fails**
 - Clear cache: `rm -rf .venv && make uv-install`
-- Check Python version: `python --version` (needs 3.10+)
+- Check Python version: `python --version` (needs 3.11+)
 
 ### Claude Desktop Integration
 
@@ -971,7 +969,7 @@ Contributions are welcome! This project follows the GPL-3.0 license of the upstr
 git clone https://github.com/gabrielserrao/pyrestoolbox-mcp.git
 cd pyrestoolbox-mcp
 make uv-install
-uv run python test_tools.py  # Verify all 108 tools pass
+uv run python test_tools.py  # Verify all 109 tools pass
 ```
 
 ### Guidelines
@@ -1011,8 +1009,8 @@ See [LICENSE](LICENSE) for complete license text.
 | **Production** | ✅ Ready | All tools validated |
 | **Documentation** | ✅ Complete | README, examples, guides |
 | **License** | GPL-3.0 | Matches upstream |
-| **Python** | 3.10+ | Type hints throughout |
-| **Framework** | FastMCP 3.1+ | Modern MCP implementation |
+| **Python** | 3.11+ | Type hints throughout |
+| **Framework** | MCP Python SDK 2.x | Official MCP implementation |
 
 See [PRODUCTION_READY.md](PRODUCTION_READY.md) for detailed verification results.
 
@@ -1022,7 +1020,7 @@ See [PRODUCTION_READY.md](PRODUCTION_READY.md) for detailed verification results
 - 108 production-ready tools (up from 47)
 - Dual unit support (Field + Metric)
 - New modules: DCA, Material Balance, Nodal Analysis, Geomechanics, Sensitivity, Recommend
-- FastMCP 3.x compatibility
+- MCP Python SDK 2.x compatibility
 - 52 pytest tests passing
 
 **v1.0.0** (2024-11-15) - Initial production release
@@ -1060,7 +1058,7 @@ We're exploring opportunities to contribute improvements back to [pyResToolbox](
 
 ### Core Dependencies
 - **[pyResToolbox](https://github.com/mwburgoyne/pyResToolbox)** - Reservoir engineering library by Mark Burgoyne
-- **[FastMCP](https://github.com/jlowin/fastmcp)** - Python framework for MCP servers
+- **[MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)** - Official SDK for MCP servers
 - **[Model Context Protocol](https://modelcontextprotocol.io/)** - MCP specification by Anthropic
 
 ### Similar MCP Servers
@@ -1078,7 +1076,7 @@ We're exploring opportunities to contribute improvements back to [pyResToolbox](
 This project wouldn't exist without:
 
 - **Mark Burgoyne** - Creator of [pyResToolbox](https://github.com/mwburgoyne/pyResToolbox), the foundation of this MCP server
-- **Marvin AI Team** - Developers of [FastMCP](https://github.com/jlowin/fastmcp) framework
+- **Model Context Protocol team** - Developers of the [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)
 - **Anthropic** - For Claude and the [Model Context Protocol](https://modelcontextprotocol.io/) specification
 - **The reservoir engineering community** - For developing and refining the correlations implemented in this project
 
@@ -1129,8 +1127,8 @@ For this MCP server:
 - See [pyResToolbox documentation](https://github.com/mwburgoyne/pyResToolbox)
 - Check [pyResToolbox issues](https://github.com/mwburgoyne/pyResToolbox/issues)
 
-**For FastMCP framework:**
-- See [FastMCP documentation](https://github.com/jlowin/fastmcp)
+**For the MCP Python SDK:**
+- See the [SDK documentation](https://py.sdk.modelcontextprotocol.io/v2/)
 
 **For Model Context Protocol:**
 - See [MCP specification](https://modelcontextprotocol.io/)

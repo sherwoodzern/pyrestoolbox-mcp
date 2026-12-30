@@ -1,9 +1,11 @@
-"""Simulation tools for FastMCP."""
+"""Simulation tools for MCPServer."""
+
+from typing import Any
 
 import numpy as np
 import pyrestoolbox.simtools as simtools
 from pyrestoolbox.classes import kr_family, kr_table
-from fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from ..models.simtools_models import (
     RelPermTableRequest,
@@ -20,11 +22,11 @@ from ..models.simtools_models import (
 )
 
 
-def register_simtools_tools(mcp: FastMCP) -> None:
+def register_simtools_tools(mcp: MCPServer) -> None:
     """Register all simulation tools with the MCP server."""
 
     @mcp.tool()
-    def generate_rel_perm_table(request: RelPermTableRequest) -> dict:
+    def generate_rel_perm_table(request: RelPermTableRequest) -> dict[str, Any]:
         """Generate relative permeability table for reservoir simulation.
 
         **CRITICAL SIMULATION TOOL** - Creates saturation-dependent relative permeability
@@ -230,7 +232,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def generate_aquifer_influence(request: InfluenceTableRequest) -> dict:
+    def generate_aquifer_influence(request: InfluenceTableRequest) -> dict[str, Any]:
         """Generate Van Everdingen & Hurst aquifer influence functions.
 
         **CRITICAL AQUIFER MODELING TOOL** - Creates dimensionless aquifer influence
@@ -339,7 +341,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def rachford_rice_flash(request: RachfordRiceRequest) -> dict:
+    def rachford_rice_flash(request: RachfordRiceRequest) -> dict[str, Any]:
         """Solve Rachford-Rice equation for vapor-liquid equilibrium.
 
         **PHASE BEHAVIOR TOOL** - Calculates vapor fraction (beta) and phase compositions
@@ -432,7 +434,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def extract_eclipse_problem_cells(request: ExtractProblemCellsRequest) -> dict:
+    def extract_eclipse_problem_cells(request: ExtractProblemCellsRequest) -> dict[str, Any]:
         """Extract convergence problem cells from ECLIPSE/Intersect PRT file.
 
         **SIMULATION DIAGNOSTICS TOOL** - Parse ECLIPSE/Intersect PRT output
@@ -528,7 +530,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
             }
 
     @mcp.tool()
-    def validate_simulation_deck(request: ZipSimDeckRequest) -> dict:
+    def validate_simulation_deck(request: ZipSimDeckRequest) -> dict[str, Any]:
         """Validate and process ECLIPSE simulation deck with INCLUDE files.
 
         **DECK MANAGEMENT TOOL** - Recursively process ECLIPSE/Intersect
@@ -619,7 +621,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
             }
 
     @mcp.tool()
-    def generate_black_oil_table_og(request: BlackOilTableRequest2) -> dict:
+    def generate_black_oil_table_og(request: BlackOilTableRequest2) -> dict[str, Any]:
         """Generate oil-gas black oil PVT tables (PVTO/PVDO + PVDG).
 
         **SIMULATION TABLE TOOL** - Creates combined oil-gas PVT tables for reservoir
@@ -676,7 +678,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
         return response
 
     @mcp.tool()
-    def generate_pvtw_table(request: PVTWTableRequest) -> dict:
+    def generate_pvtw_table(request: PVTWTableRequest) -> dict[str, Any]:
         """Generate PVTW water PVT table for reservoir simulation.
 
         **SIMULATION TABLE TOOL** - Creates PVTW keyword data for ECLIPSE/Intersect,
@@ -719,7 +721,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
         return response
 
     @mcp.tool()
-    def fit_relative_permeability(request: FitRelPermRequest) -> dict:
+    def fit_relative_permeability(request: FitRelPermRequest) -> dict[str, Any]:
         """Fit relative permeability curve to measured data.
 
         **SCAL ANALYSIS TOOL** - Fits Corey, LET, or Jerauld model to measured
@@ -755,7 +757,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
         return response
 
     @mcp.tool()
-    def fit_relative_permeability_best(request: FitRelPermBestRequest) -> dict:
+    def fit_relative_permeability_best(request: FitRelPermBestRequest) -> dict[str, Any]:
         """Find best-fit relative permeability model from all available families.
 
         **SCAL ANALYSIS TOOL** - Compares Corey, LET, and Jerauld fits to measured
@@ -792,7 +794,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
         return _serialize(result)
 
     @mcp.tool()
-    def evaluate_jerauld(request: JerauldRequest) -> dict:
+    def evaluate_jerauld(request: JerauldRequest) -> dict[str, Any]:
         """Evaluate Jerauld relative permeability model.
 
         **SCAL UTILITY** - Computes normalized relative permeability using the
@@ -815,7 +817,7 @@ def register_simtools_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def check_let_physical(request: IsLETPhysicalRequest) -> dict:
+    def check_let_physical(request: IsLETPhysicalRequest) -> dict[str, Any]:
         """Check if LET parameters produce physically valid relative permeability.
 
         **SCAL VALIDATION TOOL** - Verifies that LET parameters produce monotonically

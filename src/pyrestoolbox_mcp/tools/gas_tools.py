@@ -1,9 +1,11 @@
-"""Gas PVT calculation tools for FastMCP."""
+"""Gas PVT calculation tools for MCPServer."""
+
+from typing import Any
 
 import numpy as np
 import pyrestoolbox.gas as gas
 from pyrestoolbox.classes import z_method, c_method
-from fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 # Import fixed version of gas_grad2sg
 from .gas_fixes import gas_grad2sg_fixed
@@ -27,11 +29,11 @@ from ..models.gas_models import (
 )
 
 
-def register_gas_tools(mcp: FastMCP) -> None:
+def register_gas_tools(mcp: MCPServer) -> None:
     """Register all gas-related tools with the MCP server."""
 
     @mcp.tool()
-    def gas_z_factor(request: ZFactorRequest) -> dict:
+    def gas_z_factor(request: ZFactorRequest) -> dict[str, Any]:
         """Calculate gas compressibility factor (Z-factor).
 
         **CRITICAL GAS PVT PROPERTY** - The Z-factor corrects the ideal gas law (PV=nRT)
@@ -136,7 +138,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def gas_critical_properties(request: CriticalPropertiesRequest) -> dict:
+    def gas_critical_properties(request: CriticalPropertiesRequest) -> dict[str, Any]:
         """Calculate gas pseudo-critical properties (Tc and Pc).
 
         **CRITICAL GAS PROPERTY CALCULATION** - Computes pseudo-critical temperature and
@@ -223,7 +225,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def gas_formation_volume_factor(request: GasFVFRequest) -> dict:
+    def gas_formation_volume_factor(request: GasFVFRequest) -> dict[str, Any]:
         """Calculate gas formation volume factor (Bg).
 
         **CRITICAL GAS PVT PROPERTY** - Computes ratio of gas volume at reservoir conditions
@@ -321,7 +323,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def gas_viscosity(request: GasViscosityRequest) -> dict:
+    def gas_viscosity(request: GasViscosityRequest) -> dict[str, Any]:
         """Calculate gas viscosity (μg).
 
         **CRITICAL GAS PVT PROPERTY** - Computes gas viscosity at reservoir conditions
@@ -415,7 +417,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def gas_density(request: GasDensityRequest) -> dict:
+    def gas_density(request: GasDensityRequest) -> dict[str, Any]:
         """Calculate gas density (ρg) at reservoir conditions.
 
         **CRITICAL GAS PVT PROPERTY** - Computes gas density from real gas equation of state.
@@ -514,7 +516,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def gas_compressibility(request: GasCompressibilityRequest) -> dict:
+    def gas_compressibility(request: GasCompressibilityRequest) -> dict[str, Any]:
         """Calculate gas compressibility (Cg).
 
         **CRITICAL GAS PVT PROPERTY** - Computes gas compressibility coefficient, which
@@ -609,7 +611,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def gas_pseudopressure(request: GasPseudopressureRequest) -> dict:
+    def gas_pseudopressure(request: GasPseudopressureRequest) -> dict[str, Any]:
         """Calculate gas pseudopressure difference (m(p)).
 
         **CRITICAL GAS ANALYSIS TOOL** - Computes pseudopressure difference, a pressure
@@ -720,7 +722,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def gas_pressure_from_pz(request: GasPressureFromPZRequest) -> dict:
+    def gas_pressure_from_pz(request: GasPressureFromPZRequest) -> dict[str, Any]:
         """Calculate pressure from P/Z value.
 
         **MATERIAL BALANCE TOOL** - Solves for pressure given a P/Z (pressure/Z-factor) value.
@@ -820,7 +822,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def gas_sg_from_gradient(request: GasSGFromGradientRequest) -> dict:
+    def gas_sg_from_gradient(request: GasSGFromGradientRequest) -> dict[str, Any]:
         """Calculate gas specific gravity from pressure gradient.
 
         **DIAGNOSTIC TOOL** - Determines gas specific gravity from measured pressure gradient
@@ -912,7 +914,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def gas_water_content(request: GasWaterContentRequest) -> dict:
+    def gas_water_content(request: GasWaterContentRequest) -> dict[str, Any]:
         """Calculate water content of natural gas.
 
         **CRITICAL GAS PROCESSING TOOL** - Computes the amount of water vapor that natural
@@ -1002,7 +1004,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def gas_sg_from_composition(request: GasSGFromCompositionRequest) -> dict:
+    def gas_sg_from_composition(request: GasSGFromCompositionRequest) -> dict[str, Any]:
         """Calculate gas specific gravity from composition.
 
         **COMPOSITIONAL GAS CHARACTERIZATION** - Computes gas specific gravity from
@@ -1115,7 +1117,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def gas_hydrate_prediction(request: GasHydrateRequest) -> dict:
+    def gas_hydrate_prediction(request: GasHydrateRequest) -> dict[str, Any]:
         """Predict gas hydrate formation conditions, water balance, and inhibitor requirements.
 
         **FLOW ASSURANCE TOOL** - Evaluates hydrate formation risk at operating conditions.
@@ -1165,7 +1167,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
         return response
 
     @mcp.tool()
-    def gas_fws_sg(request: GasFWSSGRequest) -> dict:
+    def gas_fws_sg(request: GasFWSSGRequest) -> dict[str, Any]:
         """Estimate free-water-saturated gas specific gravity from separator data.
 
         **GAS CHARACTERIZATION TOOL** - Calculates the SG of gas-condensate from
@@ -1194,7 +1196,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def gas_delta_pseudopressure(request: GasDmpRequest) -> dict:
+    def gas_delta_pseudopressure(request: GasDmpRequest) -> dict[str, Any]:
         """Calculate delta-pseudopressure between two pressures.
 
         **GAS FLOW ANALYSIS TOOL** - Numerically integrates the real-gas pseudopressure
@@ -1235,7 +1237,7 @@ def register_gas_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def create_gas_pvt(request: GasPVTRequest) -> dict:
+    def create_gas_pvt(request: GasPVTRequest) -> dict[str, Any]:
         """Create a gas PVT object and compute properties at specified conditions.
 
         **GAS PVT CHARACTERIZATION TOOL** - Creates a reusable gas PVT object

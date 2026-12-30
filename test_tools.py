@@ -18,7 +18,7 @@ and is expected to fail until the upstream library is fixed.
 import sys
 import warnings
 import asyncio
-from fastmcp.client import Client
+from mcp import Client
 from pyrestoolbox_mcp import mcp
 
 # Suppress pkg_resources deprecation warning from pyrestoolbox
@@ -86,6 +86,8 @@ async def test_all_tools():
         for tool_name, params in oil_tools:
             try:
                 result = await client.call_tool(tool_name, params)
+                if result.is_error:
+                    raise RuntimeError(result.content[0].text)
                 print(f"✓ {tool_name}")
                 tests_passed += 1
             except Exception as e:
@@ -134,6 +136,8 @@ async def test_all_tools():
         for tool_name, params in gas_tools:
             try:
                 result = await client.call_tool(tool_name, params)
+                if result.is_error:
+                    raise RuntimeError(result.content[0].text)
                 print(f"✓ {tool_name}")
                 tests_passed += 1
             except Exception as e:
@@ -168,6 +172,8 @@ async def test_all_tools():
         for tool_name, params in inflow_tools:
             try:
                 result = await client.call_tool(tool_name, params)
+                if result.is_error:
+                    raise RuntimeError(result.content[0].text)
                 print(f"✓ {tool_name}")
                 tests_passed += 1
             except Exception as e:
@@ -198,6 +204,8 @@ async def test_all_tools():
         for tool_name, params in simtools_tools:
             try:
                 result = await client.call_tool(tool_name, params)
+                if result.is_error:
+                    raise RuntimeError(result.content[0].text)
                 print(f"✓ {tool_name}")
                 tests_passed += 1
             except Exception as e:
@@ -221,6 +229,8 @@ async def test_all_tools():
         for tool_name, params in brine_tools:
             try:
                 result = await client.call_tool(tool_name, params)
+                if result.is_error:
+                    raise RuntimeError(result.content[0].text)
                 print(f"✓ {tool_name}")
                 tests_passed += 1
             except Exception as e:
@@ -248,6 +258,8 @@ async def test_all_tools():
         for tool_name, params in layer_tools:
             try:
                 result = await client.call_tool(tool_name, params)
+                if result.is_error:
+                    raise RuntimeError(result.content[0].text)
                 print(f"✓ {tool_name}")
                 tests_passed += 1
             except Exception as e:
@@ -266,6 +278,8 @@ async def test_all_tools():
         for tool_name, params in library_tools:
             try:
                 result = await client.call_tool(tool_name, params)
+                if result.is_error:
+                    raise RuntimeError(result.content[0].text)
                 print(f"✓ {tool_name}")
                 tests_passed += 1
             except Exception as e:

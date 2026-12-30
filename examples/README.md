@@ -32,7 +32,7 @@ This directory contains comprehensive examples demonstrating how to use the pyRe
 
 ## Running Examples
 
-All examples use the FastMCP InMemoryTransport for testing.
+All examples use the MCP SDK `Client`, connected in-process, for testing.
 
 ### Prerequisites
 

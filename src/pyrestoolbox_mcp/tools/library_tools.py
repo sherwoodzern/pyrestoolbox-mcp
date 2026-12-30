@@ -1,16 +1,18 @@
-"""Component library access tools for FastMCP."""
+"""Component library access tools for MCPServer."""
 
-from fastmcp import FastMCP
+from typing import Any
+
+from mcp.server.mcpserver import MCPServer
 from pyrestoolbox.library import component_library
 
 from ..models.library_models import ComponentPropertiesRequest
 
 
-def register_library_tools(mcp: FastMCP) -> None:
+def register_library_tools(mcp: MCPServer) -> None:
     """Register all component library tools with the MCP server."""
 
     @mcp.tool()
-    def get_component_properties(request: ComponentPropertiesRequest) -> dict:
+    def get_component_properties(request: ComponentPropertiesRequest) -> dict[str, Any]:
         """Get critical properties for hydrocarbon components from database.
 
         **COMPONENT DATABASE** - Access to comprehensive database of critical properties

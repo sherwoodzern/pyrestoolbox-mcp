@@ -1,8 +1,10 @@
-"""Layer heterogeneity calculation tools for FastMCP."""
+"""Layer heterogeneity calculation tools for MCPServer."""
+
+from typing import Any
 
 import numpy as np
 import pyrestoolbox.layer as layer
-from fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from ..models.layer_models import (
     LorenzRequest,
@@ -11,11 +13,11 @@ from ..models.layer_models import (
 )
 
 
-def register_layer_tools(mcp: FastMCP) -> None:
+def register_layer_tools(mcp: MCPServer) -> None:
     """Register all layer/heterogeneity tools with the MCP server."""
 
     @mcp.tool()
-    def lorenz_to_beta(request: LorenzRequest) -> dict:
+    def lorenz_to_beta(request: LorenzRequest) -> dict[str, Any]:
         """Convert Lorenz coefficient to Dykstra-Parsons beta parameter.
 
         **HETEROGENEITY QUANTIFICATION** - Converts between two common measures of
@@ -98,7 +100,7 @@ def register_layer_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def beta_to_lorenz(request: LorenzRequest) -> dict:
+    def beta_to_lorenz(request: LorenzRequest) -> dict[str, Any]:
         """Convert Dykstra-Parsons beta to Lorenz coefficient.
 
         **HETEROGENEITY CONVERSION** - Converts beta parameter to Lorenz coefficient.
@@ -169,7 +171,7 @@ def register_layer_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def lorenz_from_flow_fractions(request: FlowFractionRequest) -> dict:
+    def lorenz_from_flow_fractions(request: FlowFractionRequest) -> dict[str, Any]:
         """Calculate Lorenz coefficient from flow and permeability fractions.
 
         **LORENZ FROM PRODUCTION DATA** - Computes Lorenz coefficient from layer-by-layer
@@ -263,7 +265,7 @@ def register_layer_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def flow_fractions_from_lorenz(request: LorenzRequest) -> dict:
+    def flow_fractions_from_lorenz(request: LorenzRequest) -> dict[str, Any]:
         """Generate flow fractions from Lorenz coefficient.
 
         **SYNTHETIC FLOW PROFILE** - Creates idealized flow distribution matching a
@@ -345,7 +347,7 @@ def register_layer_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def generate_layer_distribution(request: LayerDistributionRequest) -> dict:
+    def generate_layer_distribution(request: LayerDistributionRequest) -> dict[str, Any]:
         """Generate layered permeability distribution from Lorenz coefficient.
 
         **LAYER PROPERTY GENERATION** - Creates detailed layer-by-layer permeability

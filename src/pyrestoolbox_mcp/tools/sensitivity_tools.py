@@ -1,9 +1,11 @@
-"""Sensitivity Analysis tools for FastMCP."""
+"""Sensitivity Analysis tools for MCPServer."""
+
+from typing import Any
 
 import numpy as np
 import pyrestoolbox as rtb
 import pyrestoolbox.sensitivity as sensitivity
-from fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from ..models.sensitivity_models import SweepRequest, TornadoRequest
 
@@ -42,11 +44,11 @@ def _serialize_result(val):
     return str(val)
 
 
-def register_sensitivity_tools(mcp: FastMCP) -> None:
+def register_sensitivity_tools(mcp: MCPServer) -> None:
     """Register all sensitivity analysis tools with the MCP server."""
 
     @mcp.tool()
-    def parameter_sweep(request: SweepRequest) -> dict:
+    def parameter_sweep(request: SweepRequest) -> dict[str, Any]:
         """Sweep a single parameter across a range of values for any pyResToolbox function.
 
         **SENSITIVITY ANALYSIS TOOL** - Evaluates a function at each value of a varied
@@ -89,7 +91,7 @@ def register_sensitivity_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def tornado_sensitivity(request: TornadoRequest) -> dict:
+    def tornado_sensitivity(request: TornadoRequest) -> dict[str, Any]:
         """Compute tornado-chart sensitivities for multiple parameters.
 
         **SENSITIVITY ANALYSIS TOOL** - Evaluates a function at low and high values

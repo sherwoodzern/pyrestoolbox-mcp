@@ -1,7 +1,9 @@
-"""Geomechanics calculation tools for FastMCP."""
+"""Geomechanics calculation tools for MCPServer."""
+
+from typing import Any
 
 import numpy as np
-from fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from ..models.geomech_models import (
     VerticalStressRequest,
@@ -35,11 +37,11 @@ from ..models.geomech_models import (
 )
 
 
-def register_geomech_tools(mcp: FastMCP) -> None:
+def register_geomech_tools(mcp: MCPServer) -> None:
     """Register all geomechanics-related tools with the MCP server."""
 
     @mcp.tool()
-    def geomech_vertical_stress(request: VerticalStressRequest) -> dict:
+    def geomech_vertical_stress(request: VerticalStressRequest) -> dict[str, Any]:
         """Calculate vertical stress (overburden) from depth and formation properties.
 
         **FUNDAMENTAL GEOMECHANICS PARAMETER** - Vertical stress is the total weight of
@@ -108,7 +110,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_pore_pressure_eaton(request: PorePressureEatonRequest) -> dict:
+    def geomech_pore_pressure_eaton(request: PorePressureEatonRequest) -> dict[str, Any]:
         """Calculate pore pressure using Eaton's method from sonic or resistivity logs.
 
         **CRITICAL DRILLING SAFETY PARAMETER** - Eaton's method estimates formation pore
@@ -190,7 +192,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_effective_stress(request: EffectiveStressRequest) -> dict:
+    def geomech_effective_stress(request: EffectiveStressRequest) -> dict[str, Any]:
         """Calculate effective stress from total stress and pore pressure.
 
         **FUNDAMENTAL ROCK MECHANICS PRINCIPLE** - Effective stress (Terzaghi) controls
@@ -256,7 +258,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_horizontal_stress(request: HorizontalStressRequest) -> dict:
+    def geomech_horizontal_stress(request: HorizontalStressRequest) -> dict[str, Any]:
         """Calculate horizontal stresses from vertical stress using elastic theory.
 
         **KEY WELLBORE STABILITY PARAMETER** - Horizontal stresses control fracture pressure,
@@ -341,7 +343,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_elastic_moduli_conversion(request: ElasticModuliRequest) -> dict:
+    def geomech_elastic_moduli_conversion(request: ElasticModuliRequest) -> dict[str, Any]:
         """Convert between elastic moduli (Young's, bulk, shear, Poisson's ratio).
 
         **ROCK PROPERTY CONVERSION TOOL** - Converts between different elastic moduli using
@@ -453,7 +455,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_rock_strength_mohr_coulomb(request: RockStrengthRequest) -> dict:
+    def geomech_rock_strength_mohr_coulomb(request: RockStrengthRequest) -> dict[str, Any]:
         """Calculate rock strength using Mohr-Coulomb failure criterion.
 
         **ROCK FAILURE PREDICTION** - Mohr-Coulomb is the most common failure criterion
@@ -539,7 +541,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_dynamic_to_static_moduli(request: DynamicToStaticRequest) -> dict:
+    def geomech_dynamic_to_static_moduli(request: DynamicToStaticRequest) -> dict[str, Any]:
         """Convert dynamic elastic moduli (from logs) to static moduli (from core tests).
 
         **LOG-TO-CORE CALIBRATION** - Sonic logs provide dynamic elastic properties at
@@ -622,7 +624,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_breakout_width(request: BreakoutWidthRequest) -> dict:
+    def geomech_breakout_width(request: BreakoutWidthRequest) -> dict[str, Any]:
         """Calculate borehole breakout width using Kirsch elastic solution.
 
         **WELLBORE STABILITY ANALYSIS** - Predicts stress-induced borehole breakouts
@@ -758,7 +760,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_fracture_gradient(request: FractureGradientRequest) -> dict:
+    def geomech_fracture_gradient(request: FractureGradientRequest) -> dict[str, Any]:
         """Calculate fracture gradient and maximum allowable mud weight.
 
         **CRITICAL DRILLING PARAMETER** - Formation fracture pressure defines the upper
@@ -851,7 +853,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_safe_mud_weight_window(request: MudWeightWindowRequest) -> dict:
+    def geomech_safe_mud_weight_window(request: MudWeightWindowRequest) -> dict[str, Any]:
         """Calculate safe mud weight window from pore pressure and fracture gradient.
 
         **DRILLING DESIGN TOOL** - Defines the allowable mud weight range for safe drilling.
@@ -942,7 +944,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_critical_mud_weight_collapse(request: CriticalMudWeightRequest) -> dict:
+    def geomech_critical_mud_weight_collapse(request: CriticalMudWeightRequest) -> dict[str, Any]:
         """Calculate critical mud weight to prevent borehole collapse.
 
         **WELLBORE STABILITY OPTIMIZATION** - Determines minimum mud weight required to
@@ -1048,7 +1050,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_reservoir_compaction(request: ReservoirCompactionRequest) -> dict:
+    def geomech_reservoir_compaction(request: ReservoirCompactionRequest) -> dict[str, Any]:
         """Calculate reservoir compaction from pressure depletion.
 
         **PRODUCTION IMPACT ASSESSMENT** - Estimates reservoir compaction and surface
@@ -1158,7 +1160,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_pore_compressibility(request: PoreCompressibilityRequest) -> dict:
+    def geomech_pore_compressibility(request: PoreCompressibilityRequest) -> dict[str, Any]:
         """Calculate effective pore compressibility from rock and fluid properties.
 
         **MATERIAL BALANCE PARAMETER** - Formation pore volume compressibility is required
@@ -1240,7 +1242,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_leak_off_pressure(request: LeakOffPressureRequest) -> dict:
+    def geomech_leak_off_pressure(request: LeakOffPressureRequest) -> dict[str, Any]:
         """Analyze leak-off test (LOT) or formation integrity test (FIT) data.
 
         **FIELD STRESS MEASUREMENT** - LOT/FIT is the primary field method for determining
@@ -1340,7 +1342,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_hydraulic_fracture_width(request: FractureWidthRequest) -> dict:
+    def geomech_hydraulic_fracture_width(request: FractureWidthRequest) -> dict[str, Any]:
         """Estimate hydraulic fracture width from treating pressure and geometry.
 
         **HYDRAULIC FRACTURING DESIGN** - Calculates average fracture width using PKN or
@@ -1438,7 +1440,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
     # ========================================================================
 
     @mcp.tool()
-    def geomech_stress_polygon(request: StressPolygonRequest) -> dict:
+    def geomech_stress_polygon(request: StressPolygonRequest) -> dict[str, Any]:
         """Calculate stress polygon bounds for frictional equilibrium constraints.
 
         **STRESS STATE VISUALIZATION** - The stress polygon defines the allowable range
@@ -1559,7 +1561,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         return result
 
     @mcp.tool()
-    def geomech_sand_production(request: SandProductionRequest) -> dict:
+    def geomech_sand_production(request: SandProductionRequest) -> dict[str, Any]:
         """Predict sand production potential and critical drawdown pressure.
 
         **SAND MANAGEMENT CRITICAL** - Predicts when sand production may occur during
@@ -1666,7 +1668,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_fault_stability(request: FaultStabilityRequest) -> dict:
+    def geomech_fault_stability(request: FaultStabilityRequest) -> dict[str, Any]:
         """Analyze fault stability using Coulomb failure stress (CFS) criterion.
 
         **INDUCED SEISMICITY ASSESSMENT** - Calculates slip tendency and Coulomb stress
@@ -1768,7 +1770,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_deviated_well_stress(request: DeviatedWellStressRequest) -> dict:
+    def geomech_deviated_well_stress(request: DeviatedWellStressRequest) -> dict[str, Any]:
         """Transform principal stresses to deviated wellbore coordinate system.
 
         **DIRECTIONAL DRILLING DESIGN** - Calculates the stress tensor at the wall of
@@ -1871,7 +1873,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_tensile_failure(request: TensileFailureRequest) -> dict:
+    def geomech_tensile_failure(request: TensileFailureRequest) -> dict[str, Any]:
         """Predict tensile failure and fracture initiation at wellbore wall.
 
         **LOST CIRCULATION PREVENTION** - Calculates minimum tangential stress and
@@ -1944,7 +1946,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_shear_failure_criteria(request: ShearFailureCriteriaRequest) -> dict:
+    def geomech_shear_failure_criteria(request: ShearFailureCriteriaRequest) -> dict[str, Any]:
         """Evaluate multiple shear failure criteria for rock strength comparison.
 
         **ROCK MECHANICS ANALYSIS** - Compares different failure criteria predictions
@@ -2113,7 +2115,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_breakout_stress_inversion(request: BreakoutStressInversionRequest) -> dict:
+    def geomech_breakout_stress_inversion(request: BreakoutStressInversionRequest) -> dict[str, Any]:
         """Estimate horizontal stress magnitude from observed breakout width.
 
         **STRESS CALIBRATION FROM LOGS** - Inverts the breakout width observation to
@@ -2212,7 +2214,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_breakdown_pressure(request: BreakdownPressureRequest) -> dict:
+    def geomech_breakdown_pressure(request: BreakdownPressureRequest) -> dict[str, Any]:
         """Calculate formation breakdown pressure for hydraulic fracturing.
 
         **FRAC DESIGN PARAMETER** - Predicts the wellbore pressure required to initiate
@@ -2289,7 +2291,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_stress_path(request: StressPathRequest) -> dict:
+    def geomech_stress_path(request: StressPathRequest) -> dict[str, Any]:
         """Calculate stress changes during reservoir depletion or injection.
 
         **PRODUCTION/INJECTION GEOMECHANICS** - Predicts how horizontal stress changes
@@ -2385,7 +2387,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_thermal_stress(request: ThermalStressRequest) -> dict:
+    def geomech_thermal_stress(request: ThermalStressRequest) -> dict[str, Any]:
         """Calculate thermal stress effects on wellbore and formation.
 
         **THERMAL OPERATIONS** - Calculates stress changes due to temperature differences
@@ -2464,7 +2466,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_ucs_from_logs(request: UCSFromLogsRequest) -> dict:
+    def geomech_ucs_from_logs(request: UCSFromLogsRequest) -> dict[str, Any]:
         """Estimate Unconfined Compressive Strength (UCS) from well log data.
 
         **LOG-DERIVED STRENGTH** - Calculates UCS from sonic, porosity, or elastic
@@ -2578,7 +2580,7 @@ def register_geomech_tools(mcp: FastMCP) -> None:
         }
 
     @mcp.tool()
-    def geomech_critical_drawdown(request: CriticalDrawdownRequest) -> dict:
+    def geomech_critical_drawdown(request: CriticalDrawdownRequest) -> dict[str, Any]:
         """Calculate critical drawdown pressure before sand/shear failure at wellbore.
 
         **PRODUCTION OPTIMIZATION** - Determines maximum safe drawdown (Pres - Pwf)
