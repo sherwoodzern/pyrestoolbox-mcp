@@ -25,7 +25,7 @@ def register_brine_tools(mcp: MCPServer) -> None:
         analysis, water injection, and CO2 sequestration studies.
 
         **Parameters:**
-        - **p** (float or list, required): Pressure(s) in psia. Must be > 0.
+        - **p** (float or list, required): Pressure(s) in psia (barsa if metric). Must be > 0.
           Can be scalar or array. Example: 3000.0 or [1000, 2000, 3000].
         - **degf** (float, required): Temperature in °F. Valid: -460 to 1000.
           Typical: 100-400°F. Example: 180.0.
@@ -76,7 +76,9 @@ def register_brine_tools(mcp: MCPServer) -> None:
         - **formation_volume_factor** (float or list): Bw (matches input p shape)
         - **density** (float or list): Brine density (matches input p shape)
         - **viscosity** (float or list): Brine viscosity (matches input p shape)
-        - **compressibility** (float or list): Brine compressibility (matches input p shape)
+        - **compressibility** (float or list): Undersaturated brine compressibility (no gas evolving)
+        - **compressibility_saturated** (float or list): Gas-saturated brine compressibility.
+          Equal to compressibility when there is no dissolved gas
         - **solution_gor** (float or list): Gas dissolved in brine (matches input p shape)
         - **units** (dict): Unit labels for each property (adapts to metric flag)
         - **unit_system** (str): "metric" or "field"
@@ -112,36 +114,38 @@ def register_brine_tools(mcp: MCPServer) -> None:
         compressibility. Salinity has major impact on density and viscosity - use correct
         formation water salinity.
         """
-        # Calculate brine properties
         # brine_props expects ch4_sat (0-1 saturation), not separate ch4/co2 fractions
         # Use combined saturation as approximation
         ch4_saturation = request.ch4 + request.co2
-        result = brine.brine_props(
-            p=request.p,
-            degf=request.degf,
-            wt=request.wt,
-            ch4_sat=ch4_saturation,
-            metric=request.metric,
-        )
-
-        # Extract properties from result tuple
-        # brine_props returns: (Bw, Density, viscosity, Compressibility, Rw GOR)
-        # Convert numpy arrays to lists for JSON serialization
-        bw, density, viscosity, compressibility, rw_gor = result
-
         is_metric = request.metric
+
+        # brine_props takes one pressure and temperature at a time
+        pressures, temperatures = np.broadcast_arrays(
+            np.atleast_1d(request.p), np.atleast_1d(request.degf)
+        )
+        rows = [
+            brine.brine_props(
+                p=float(p), degf=float(t), wt=request.wt, ch4_sat=ch4_saturation, metric=is_metric
+            )
+            for p, t in zip(pressures, temperatures)
+        ]
+
+        # Each row is (Bw, density in g/cm3, viscosity, [cw undersaturated, cw saturated], Rw)
+        density_factor = 1000.0 if is_metric else 62.42796  # g/cm3 to kg/m3 or lb/cuft
+        columns = {
+            "formation_volume_factor": [row[0] for row in rows],
+            "density": [row[1] * density_factor for row in rows],
+            "viscosity": [row[2] for row in rows],
+            "compressibility": [row[3][0] for row in rows],
+            "compressibility_saturated": [row[3][1] for row in rows],
+            "solution_gor": [row[4] for row in rows],
+        }
+        is_list = isinstance(request.p, list) or isinstance(request.degf, list)
         response = {
-            "formation_volume_factor": (bw.tolist() if isinstance(bw, np.ndarray) else float(bw)),
-            "density": (density.tolist() if isinstance(density, np.ndarray) else float(density)),
-            "viscosity": (
-                viscosity.tolist() if isinstance(viscosity, np.ndarray) else float(viscosity)
-            ),
-            "compressibility": (
-                compressibility.tolist()
-                if isinstance(compressibility, np.ndarray)
-                else float(compressibility)
-            ),
-            "solution_gor": (rw_gor.tolist() if isinstance(rw_gor, np.ndarray) else float(rw_gor)),
+            name: [float(v) for v in values] if is_list else float(values[0])
+            for name, values in columns.items()
+        }
+        response |= {
             "units": {
                 "formation_volume_factor": "rm3/sm3" if is_metric else "rb/stb",
                 "density": "kg/m3" if is_metric else "lb/cuft",
