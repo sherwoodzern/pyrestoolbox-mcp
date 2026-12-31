@@ -168,7 +168,6 @@ class DynamicToStaticRequest(BaseModel):
             "example": {
                 "dynamic_youngs": 1500000.0,
                 "dynamic_poisson": 0.20,
-                "correlation": "eissa_kazi",
                 "lithology": "sandstone",
             }
         }
@@ -178,8 +177,8 @@ class DynamicToStaticRequest(BaseModel):
     dynamic_poisson: Optional[float] = Field(
         None, gt=0, lt=0.5, description="Dynamic Poisson's ratio"
     )
-    correlation: Literal["eissa_kazi", "plona_cook", "linear"] = Field(
-        "eissa_kazi", description="Correlation method"
+    correlation: Optional[Literal["eissa_kazi", "plona_cook", "linear"]] = Field(
+        None, description="Correlation method. Defaults to the one for the lithology"
     )
     lithology: Literal["sandstone", "shale", "carbonate"] = Field(
         "sandstone", description="Rock lithology"
@@ -487,9 +486,7 @@ class FaultStabilityRequest(BaseModel):
                 "sigma_1": 10000.0,
                 "sigma_3": 6000.0,
                 "pore_pressure": 4500.0,
-                "fault_strike": 45.0,
                 "fault_dip": 60.0,
-                "sigma_1_azimuth": 0.0,
                 "friction_coefficient": 0.6,
                 "cohesion": 0.0,
             }
@@ -499,11 +496,9 @@ class FaultStabilityRequest(BaseModel):
     sigma_1: float = Field(..., gt=0, description="Maximum principal stress (psi)")
     sigma_3: float = Field(..., gt=0, description="Minimum principal stress (psi)")
     pore_pressure: float = Field(..., gt=0, description="Pore pressure (psi)")
-    fault_strike: float = Field(..., ge=0, le=360, description="Fault strike azimuth (degrees)")
     fault_dip: float = Field(
         ..., gt=0, le=90, description="Fault dip angle (degrees from horizontal)"
     )
-    sigma_1_azimuth: float = Field(0.0, ge=0, le=360, description="σ1 azimuth (degrees from North)")
     friction_coefficient: float = Field(0.6, gt=0, lt=1.5, description="Fault friction coefficient")
     cohesion: float = Field(
         0.0, ge=0, description="Fault cohesion (psi) - typically 0 for reactivation"
@@ -567,6 +562,9 @@ class TensileFailureRequest(BaseModel):
     )
     thermal_stress: float = Field(
         0.0, description="Thermal stress contribution (psi) - negative for cooling"
+    )
+    depth: Optional[float] = Field(
+        None, gt=0, description="True vertical depth (ft), for the gradient and mud weight"
     )
 
 
@@ -653,7 +651,7 @@ class BreakdownPressureRequest(BaseModel):
     pore_pressure: float = Field(..., gt=0, description="Formation pore pressure (psi)")
     tensile_strength: float = Field(0.0, ge=0, description="Rock tensile strength (psi)")
     poroelastic_constant: float = Field(
-        0.0, ge=0, le=1.0, description="Poroelastic constant η = α(1-2ν)/(1-ν), typically 0-0.5"
+        0.0, ge=0, le=1.0, description="Poroelastic constant η = α(1-2ν)/(1-ν), between 0 and 1"
     )
 
 
