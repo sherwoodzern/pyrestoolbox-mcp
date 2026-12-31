@@ -16,7 +16,7 @@ class ZFactorRequest(BaseModel):
     co2: float = Field(0.0, ge=0.0, le=1.0, description="CO2 mole fraction (dimensionless)")
     n2: float = Field(0.0, ge=0.0, le=1.0, description="N2 mole fraction (dimensionless)")
     h2: float = Field(0.0, ge=0.0, le=1.0, description="H2 mole fraction (dimensionless)")
-    method: Literal["DAK", "HY", "WYW", "BUR"] = Field(
+    method: Literal["DAK", "HY", "BUR"] = Field(
         "DAK", description="Calculation method (DAK recommended)"
     )
     metric: bool = Field(False, description="Use metric units (barsa, degC)")
@@ -63,7 +63,7 @@ class GasFVFRequest(BaseModel):
     co2: float = Field(0.0, ge=0.0, le=1.0, description="CO2 mole fraction (dimensionless)")
     n2: float = Field(0.0, ge=0.0, le=1.0, description="N2 mole fraction (dimensionless)")
     h2: float = Field(0.0, ge=0.0, le=1.0, description="H2 mole fraction (dimensionless)")
-    zmethod: Literal["DAK", "HY", "WYW", "BUR"] = Field(
+    zmethod: Literal["DAK", "HY", "BUR"] = Field(
         "DAK", description="Z-factor calculation method"
     )
     metric: bool = Field(False, description="Use metric units (barsa, degC)")
@@ -93,7 +93,7 @@ class GasViscosityRequest(BaseModel):
     co2: float = Field(0.0, ge=0.0, le=1.0, description="CO2 mole fraction (dimensionless)")
     n2: float = Field(0.0, ge=0.0, le=1.0, description="N2 mole fraction (dimensionless)")
     h2: float = Field(0.0, ge=0.0, le=1.0, description="H2 mole fraction (dimensionless)")
-    zmethod: Literal["DAK", "HY", "WYW", "BUR"] = Field(
+    zmethod: Literal["DAK", "HY", "BUR"] = Field(
         "DAK", description="Z-factor calculation method"
     )
     metric: bool = Field(False, description="Use metric units (barsa, degC)")
@@ -123,7 +123,7 @@ class GasDensityRequest(BaseModel):
     co2: float = Field(0.0, ge=0.0, le=1.0, description="CO2 mole fraction (dimensionless)")
     n2: float = Field(0.0, ge=0.0, le=1.0, description="N2 mole fraction (dimensionless)")
     h2: float = Field(0.0, ge=0.0, le=1.0, description="H2 mole fraction (dimensionless)")
-    zmethod: Literal["DAK", "HY", "WYW", "BUR"] = Field(
+    zmethod: Literal["DAK", "HY", "BUR"] = Field(
         "DAK", description="Z-factor calculation method"
     )
     metric: bool = Field(False, description="Use metric units (barsa, degC)")
@@ -153,7 +153,7 @@ class GasCompressibilityRequest(BaseModel):
     co2: float = Field(0.0, ge=0.0, le=1.0, description="CO2 mole fraction (dimensionless)")
     n2: float = Field(0.0, ge=0.0, le=1.0, description="N2 mole fraction (dimensionless)")
     h2: float = Field(0.0, ge=0.0, le=1.0, description="H2 mole fraction (dimensionless)")
-    zmethod: Literal["DAK", "HY", "WYW", "BUR"] = Field(
+    zmethod: Literal["DAK", "HY", "BUR"] = Field(
         "DAK", description="Z-factor calculation method"
     )
     metric: bool = Field(False, description="Use metric units (barsa, degC)")
@@ -188,7 +188,7 @@ class GasPseudopressureRequest(BaseModel):
     co2: float = Field(0.0, ge=0.0, le=1.0, description="CO2 mole fraction (dimensionless)")
     n2: float = Field(0.0, ge=0.0, le=1.0, description="N2 mole fraction (dimensionless)")
     h2: float = Field(0.0, ge=0.0, le=1.0, description="H2 mole fraction (dimensionless)")
-    zmethod: Literal["DAK", "HY", "WYW", "BUR"] = Field(
+    zmethod: Literal["DAK", "HY", "BUR"] = Field(
         "DAK", description="Z-factor calculation method"
     )
     metric: bool = Field(False, description="Use metric units (barsa, degC)")
@@ -206,7 +206,7 @@ class GasPressureFromPZRequest(BaseModel):
     co2: float = Field(0.0, ge=0.0, le=1.0, description="CO2 mole fraction (dimensionless)")
     n2: float = Field(0.0, ge=0.0, le=1.0, description="N2 mole fraction (dimensionless)")
     h2: float = Field(0.0, ge=0.0, le=1.0, description="H2 mole fraction (dimensionless)")
-    zmethod: Literal["DAK", "HY", "WYW", "BUR"] = Field(
+    zmethod: Literal["DAK", "HY", "BUR"] = Field(
         "DAK", description="Z-factor calculation method"
     )
     metric: bool = Field(False, description="Use metric units (barsa, degC)")
@@ -317,7 +317,7 @@ class GasDmpRequest(BaseModel):
     co2: float = Field(0.0, ge=0, le=1, description="CO2 mole fraction")
     n2: float = Field(0.0, ge=0, le=1, description="N2 mole fraction")
     h2: float = Field(0.0, ge=0, le=1, description="H2 mole fraction")
-    zmethod: Literal["DAK", "HY", "WYW", "BUR"] = Field("DAK", description="Z-factor method")
+    zmethod: Literal["DAK", "HY", "BUR"] = Field("DAK", description="Z-factor method")
     cmethod: Literal["PMC", "SUT", "BUR", "BNS"] = Field(
         "PMC", description="Critical properties method"
     )
@@ -332,7 +332,7 @@ class GasPVTRequest(BaseModel):
     h2s: float = Field(0.0, ge=0, le=1, description="H2S mole fraction")
     n2: float = Field(0.0, ge=0, le=1, description="N2 mole fraction")
     h2: float = Field(0.0, ge=0, le=1, description="H2 mole fraction")
-    zmethod: Literal["DAK", "HY", "WYW", "BUR"] = Field("DAK", description="Z-factor method")
+    zmethod: Literal["DAK", "HY", "BUR"] = Field("DAK", description="Z-factor method")
     cmethod: Literal["PMC", "SUT", "BUR", "BNS"] = Field(
         "PMC", description="Critical properties method"
     )

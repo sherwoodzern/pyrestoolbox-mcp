@@ -47,9 +47,9 @@ these wrong will cause validation errors. Pay close attention:
 - Nodal tools: `gas_sg`
 
 ### Method parameter names
-- `gas_z_factor`: parameter is `method` → "DAK", "HY", "WYW", "BUR"
+- `gas_z_factor`: parameter is `method` → "DAK", "HY", "BUR"
 - `gas_formation_volume_factor`, `gas_viscosity`, `gas_density`, `gas_compressibility`:
-  parameter is `zmethod` → "DAK", "HY", "WYW", "BUR" — **NOT `method`**
+  parameter is `zmethod` → "DAK", "HY", "BUR" — **NOT `method`**
 - `gas_critical_properties`: parameter is `method` → "PMC", "SUT", "BUR", "BNS"
 - `gas_delta_pseudopressure`, `create_gas_pvt`: uses BOTH `zmethod` AND `cmethod`
 - Oil tools: parameter is `method`
@@ -111,7 +111,6 @@ Only `"BR"` is available. No alternatives.
 |---------|--------------------------------------------|----------------------|
 | `"DAK"` | Dranchuk & Abou-Kassem (1975)              | All gas tools        |
 | `"HY"`  | Hall & Yarborough (1973)                   | All gas tools        |
-| `"WYW"` | Wang, Ye & Wu (2021)                       | All gas tools        |
 | `"BUR"` | Burgoyne/Nielsen/Stanko EOS (2025, SPE-229932) | All gas tools   |
 
 Default: `"DAK"`. Use `"BUR"` for hydrogen-containing or unusual gas mixtures.
@@ -375,8 +374,8 @@ common source of errors!
 |------|-------------------|--------------------------|
 | `oil_rate_radial` | pi, pb, api, degf, sg_g, **psd**, h, k, re, rw | s=0.0, rsb=0.0, vogel=false |
 | `oil_rate_linear` | pi, pb, api, degf, sg_g, **psd**, h, k, area, length | rsb=0.0 |
-| `gas_rate_radial` | pi, **sg**, degf, **psd**, h, k, re, rw | s=0.0, h2s=0.0, co2=0.0, n2=0.0 |
-| `gas_rate_linear` | pi, **sg**, degf, **psd**, h, k, area, length | h2s=0.0, co2=0.0, n2=0.0 |
+| `gas_rate_radial` | pi, **sg**, degf, **psd**, h, k, re, rw | s=0.0, h2s=0.0, co2=0.0, n2=0.0, zmethod="DAK" |
+| `gas_rate_linear` | pi, **sg**, degf, **psd**, h, k, area, length | h2s=0.0, co2=0.0, n2=0.0, zmethod="DAK" |
 
 **CRITICAL**: Parameter is `psd` (sandface pressure), NOT `pwf`. Using `pwf` will fail.
 The `rw` (wellbore radius) must be less than `re` (drainage radius) or validation fails.
@@ -577,7 +576,7 @@ Common errors and fixes:
 |-------|-------|-----|
 | `Unknown parameter 'pwf'` | Wrong parameter name | Use `psd` for inflow tools |
 | `Unknown parameter 'method'` | Wrong method param name | Use `zmethod` for gas Bg/μg/ρg/cg |
-| `Input should be 'DAK', 'HY', 'WYW' or 'BUR'` | Wrong Literal value | Check exact string in method table above |
+| `Input should be 'DAK', 'HY' or 'BUR'` | Wrong Literal value | Check exact string in method table above |
 | `Gas specific gravity must be >= 0.5` | sg out of range | Ensure 0.5 ≤ sg ≤ 2.0 |
 | `Wellbore radius must be < drainage radius` | rw >= re | Make rw < re |
 | `Mole fractions must sum to 1.0` | Composition doesn't sum | Ensure zis sums to ~1.0 |

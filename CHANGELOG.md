@@ -196,15 +196,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `compare_decline_fits` tool: fits exponential, harmonic and hyperbolic decline to the same data and returns qi, di, b and R-squared for each
+- `gas_rate_radial` and `gas_rate_linear` accept an optional `zmethod` (`DAK`, `HY` or `BUR`; default `DAK`)
 - `holdback_decline_test` tool: fits each Arps model to the early history and reports its error against the held-back recent rates
 - `auto_decline_forecast` tool: picks the model with the hold-back test, refits it on the full history and returns the future forecast in one call
 - `--debug` option: logs decline curve calculation details (fitted qi/di, forecast steps) to stderr
+
+### Removed
+- `WYW` Z-factor method: pyrestoolbox 3.10 no longer provides it, so every call using it failed. It is no longer accepted by the gas and material balance tools; use `DAK`, `HY` or `BUR`
 
 ### Fixed
 - `calculate_brine_properties` failed on every call with pyrestoolbox 3.10, which returns compressibility as an undersaturated/saturated pair; the tool now returns `compressibility` (undersaturated) and `compressibility_saturated`
 - `calculate_brine_properties` density was the library's g/cm3 value labelled as lb/cuft or kg/m3; it is now converted to the labelled unit
 - `calculate_brine_properties` accepts a list of pressures or temperatures as documented
 - `examples/brine_properties_example.py` updated to the `mcp.Client` API
+- `oil_rate_radial`, `oil_rate_linear`, `gas_rate_radial` and `gas_rate_linear` failed on every call with pyrestoolbox 3.10; they now pass the library the scalar or list inputs it accepts
+- `oil_formation_volume_factor`, `oil_viscosity`, `oil_density` and `oil_compressibility` accept lists of pressures as documented
+- `get_component_properties` called a library method that does not exist; it now uses the library's property lookup, and an unknown component is reported as a tool error
+- `evolved_gas_sg` failed on every call and used a fixed solution GOR of 800 scf/stb; it now takes `rsb` as a required input, converts metric inputs itself, accepts pressure lists, and reports its method as McCain & Hill (1995). The unused `psep` input is removed
+- `stock_tank_gas_sg` used a fixed separator GOR (720 scf/stb) and separator temperature (100 degF); it now takes `rsp` and `degf_sp` as required inputs along with `psep`, converts metric inputs itself, and reports its method as Valko-McCain (2003). The unused `degf` and `p` inputs are removed
+- `test_tools.py` called `validate_gas_gravities` with neither gravity, which the tool correctly rejects; the validator now passes a separator gravity
+- All scripts in `examples/` run again: updated to the `mcp.Client` API, current result field names and valid inputs
 
 ### Changed
 - Replaced the deprecated FastMCP framework with `MCPServer` from the official MCP Python SDK (`mcp>=2,<3`)

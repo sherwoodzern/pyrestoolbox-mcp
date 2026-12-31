@@ -5,6 +5,7 @@ from typing import Any
 import numpy as np
 import pyrestoolbox.oil as oil
 from pyrestoolbox.classes import pb_method, rs_method, bo_method
+from pyrestoolbox.constants import BAR_TO_PSI, SM3_PER_SM3_TO_SCF_PER_STB, degc_to_degf
 from mcp.server.mcpserver import MCPServer
 
 from ..models.oil_models import (
@@ -21,11 +22,24 @@ from ..models.oil_models import (
     JacobyAromaticitySGRequest,
     TwuPropertiesRequest,
     WeightedAverageGasSGRequest,
+    StockTankGasSGRequest,
     StockTankGORRequest,
     CheckGasSGsRequest,
     OilHarmonizeRequest,
     OilPVTRequest,
 )
+
+
+def _per_point(fn, **inputs) -> float | list[float]:
+    """Call fn once per point of the broadcast inputs, since pyrestoolbox takes scalars.
+
+    Returns a list when any input was a list, otherwise a single float.
+    """
+    columns = np.broadcast_arrays(*(np.atleast_1d(v) for v in inputs.values()))
+    values = [
+        float(fn(**dict(zip(inputs, (float(x) for x in point))))) for point in zip(*columns)
+    ]
+    return values if any(isinstance(v, list) for v in inputs.values()) else values[0]
 
 
 def register_oil_tools(mcp: MCPServer) -> None:
@@ -320,23 +334,21 @@ def register_oil_tools(mcp: MCPServer) -> None:
         # Calculate sg_o from API
         sg_o = oil.oil_sg(api_value=request.api)
 
-        bo = oil.oil_bo(
+        value = _per_point(
+            lambda p, rs: oil.oil_bo(
+                p=p,
+                pb=request.pb,
+                degf=request.degf,
+                rs=rs,
+                rsb=request.rsb,
+                sg_o=sg_o,
+                sg_g=request.sg_g,
+                bomethod=method_enum,
+                metric=request.metric,
+            ),
             p=request.p,
-            pb=request.pb,
-            degf=request.degf,
             rs=request.rs,
-            rsb=request.rsb,
-            sg_o=sg_o,
-            sg_g=request.sg_g,
-            bomethod=method_enum,
-            metric=request.metric,
         )
-
-        # Convert numpy array to list for JSON serialization
-        if isinstance(bo, np.ndarray):
-            value = bo.tolist()
-        else:
-            value = float(bo)
 
         return {
             "value": value,
@@ -409,20 +421,18 @@ def register_oil_tools(mcp: MCPServer) -> None:
         **Note:** Viscosity is highly sensitive to temperature and dissolved gas content.
         Always use reservoir temperature, not separator temperature.
         """
-        uo = oil.oil_viso(
+        value = _per_point(
+            lambda p, rs: oil.oil_viso(
+                p=p,
+                api=request.api,
+                degf=request.degf,
+                pb=request.pb,
+                rs=rs,
+                metric=request.metric,
+            ),
             p=request.p,
-            api=request.api,
-            degf=request.degf,
-            pb=request.pb,
             rs=request.rs,
-            metric=request.metric,
         )
-
-        # Convert numpy array to list for JSON serialization
-        if isinstance(uo, np.ndarray):
-            value = uo.tolist()
-        else:
-            value = float(uo)
 
         return {
             "value": value,
@@ -503,14 +513,11 @@ def register_oil_tools(mcp: MCPServer) -> None:
         # Calculate density - note: oil_deno doesn't calculate from bo,
         # it calculates density directly. We use bo to back-calculate rs if needed.
         # For simple density, we can use the formula: density = (sg_o * 62.372 + 0.01357 * rs * sg_g) / bo
-        density = (sg_o * 62.372 + 0.01357 * request.rs * request.sg_g) / request.bo
-        deno = density
-
-        # Convert numpy array to list for JSON serialization
-        if isinstance(deno, np.ndarray):
-            value = deno.tolist()
-        else:
-            value = float(deno)
+        value = _per_point(
+            lambda rs, bo: (sg_o * 62.372 + 0.01357 * rs * request.sg_g) / bo,
+            rs=request.rs,
+            bo=request.bo,
+        )
 
         return {
             "value": value,
@@ -584,21 +591,18 @@ def register_oil_tools(mcp: MCPServer) -> None:
         Always provide pb for accurate results. Co values are small (micro-1/psi),
         so results are typically in scientific notation.
         """
-        co = oil.oil_co(
+        value = _per_point(
+            lambda p: oil.oil_co(
+                p=p,
+                api=request.api,
+                degf=request.degf,
+                pb=request.pb,
+                sg_g=request.sg_g,
+                rsb=request.rsb,
+                metric=request.metric,
+            ),
             p=request.p,
-            api=request.api,
-            degf=request.degf,
-            pb=request.pb,
-            sg_g=request.sg_g,
-            rsb=request.rsb,
-            metric=request.metric,
         )
-
-        # Convert numpy array to list for JSON serialization
-        if isinstance(co, np.ndarray):
-            value = co.tolist()
-        else:
-            value = float(co)
 
         return {
             "value": value,
@@ -925,41 +929,44 @@ def register_oil_tools(mcp: MCPServer) -> None:
         - Gas sales forecasting
 
         The evolved gas composition changes with pressure, and this function
-        accounts for that variation.
+        accounts for that variation. The result is never below the separator gas
+        gravity, which is what it returns at higher pressures.
 
         Returns dimensionless specific gravity (air = 1.0).
 
         Args:
-            request: Evolved gas parameters including oil properties, pressure(s),
-                    and separator conditions
+            request: Oil API gravity, temperature, separator gas gravity (sg_g),
+                    pressure(s) and solution GOR at bubble point (rsb). With
+                    metric=True, pressure is in barsa, temperature in degC and rsb
+                    in sm3/sm3.
 
         Returns:
             Dictionary with evolved gas SG value(s), units, and inputs
         """
-        sg_evolved = oil.sg_evolved_gas(
-            p=request.p,
-            degf=request.degf,
-            rsb=800.0,  # Typical value
-            api=request.api,
-            sg_sp=request.sg_g,
-            metric=request.metric,
-        )
-
-        # Convert numpy array to list for JSON serialization
-        if isinstance(sg_evolved, np.ndarray):
-            value = sg_evolved.tolist()
+        # The library correlation is field units only
+        if request.metric:
+            degf = degc_to_degf(request.degf)
+            rsb = request.rsb * SM3_PER_SM3_TO_SCF_PER_STB
+            to_psia = BAR_TO_PSI
         else:
-            value = float(sg_evolved)
+            degf, rsb, to_psia = request.degf, request.rsb, 1.0
+
+        value = _per_point(
+            lambda p: oil.sg_evolved_gas(
+                p=p * to_psia, degf=degf, rsb=rsb, api=request.api, sg_sp=request.sg_g
+            ),
+            p=request.p,
+        )
 
         return {
             "value": value,
-            "method": "Valko-McCain correlation",
+            "method": "McCain & Hill (1995)",
             "units": "dimensionless (air=1)",
             "inputs": request.model_dump(),
         }
 
     @mcp.tool()
-    def stock_tank_gas_sg(request: EvolvedGasSGRequest) -> dict[str, Any]:
+    def stock_tank_gas_sg(request: StockTankGasSGRequest) -> dict[str, Any]:
         """Calculate stock tank gas specific gravity.
 
         Computes the specific gravity of gas liberated at stock tank conditions.
@@ -975,32 +982,29 @@ def register_oil_tools(mcp: MCPServer) -> None:
         Returns dimensionless specific gravity (air = 1.0).
 
         Args:
-            request: Stock tank gas parameters including oil properties and
-                    separator conditions
+            request: Oil API gravity, separator gas gravity (sg_g), separator
+                    pressure (psep), separator temperature (degf_sp) and separator
+                    GOR (rsp). With metric=True, psep is in barsa, degf_sp in degC
+                    and rsp in sm3/sm3.
 
         Returns:
-            Dictionary with stock tank gas SG value(s), units, and inputs
+            Dictionary with stock tank gas SG value, units, and inputs
         """
-        # Calculate stock tank gas SG
-        # Estimate separator GOR as 90% of total
-        rsp = 800.0 * 0.9
+        # The library correlation is field units only
+        if request.metric:
+            psep = request.psep * BAR_TO_PSI
+            degf_sp = degc_to_degf(request.degf_sp)
+            rsp = request.rsp * SM3_PER_SM3_TO_SCF_PER_STB
+        else:
+            psep, degf_sp, rsp = request.psep, request.degf_sp, request.rsp
+
         sg_st = oil.sg_st_gas(
-            psp=request.psep,
-            rsp=rsp,
-            api=request.api,
-            sg_sp=request.sg_g,
-            degf_sp=100.0,  # Typical separator temp
+            psp=psep, rsp=rsp, api=request.api, sg_sp=request.sg_g, degf_sp=degf_sp
         )
 
-        # Convert numpy array to list for JSON serialization
-        if isinstance(sg_st, np.ndarray):
-            value = sg_st.tolist()
-        else:
-            value = float(sg_st)
-
         return {
-            "value": value,
-            "method": "McCain correlation",
+            "value": float(sg_st),
+            "method": "Valko-McCain (2003)",
             "units": "dimensionless (air=1)",
             "inputs": request.model_dump(),
         }

@@ -8,6 +8,8 @@ import asyncio
 from mcp import Client
 from pyrestoolbox_mcp import mcp
 
+from helpers import call_tool
+
 
 async def gas_well_analysis():
     """Complete gas well performance analysis workflow."""
@@ -54,7 +56,7 @@ async def gas_well_analysis():
         # Step 1: Calculate critical properties
         print("\nStep 1: Calculate Critical Properties")
         print("-" * 80)
-        tc_pc = await client.call_tool(
+        tc_pc = await call_tool(client, 
             "gas_critical_properties",
             {
                 "sg": sg,
@@ -72,9 +74,10 @@ async def gas_well_analysis():
         # Step 2: Generate IPR curve
         print("\nStep 2: Generate Gas IPR Curve")
         print("-" * 80)
-        pwf_values = [pi * (1 - i / 20) for i in range(21)]
+        # Sandface pressure must be positive, so the last point is atmospheric pressure
+        pwf_values = [max(pi * (1 - i / 20), 14.7) for i in range(21)]
 
-        qg_result = await client.call_tool(
+        qg_result = await call_tool(client, 
             "gas_rate_radial",
             {
                 "pi": pi,
@@ -104,14 +107,15 @@ async def gas_well_analysis():
         # Step 3: Compare Z-factor methods
         print("\nStep 3: Z-Factor Method Comparison")
         print("-" * 80)
-        methods = ["DAK", "HY", "WYW"]
+        methods = ["DAK", "HY", "BUR"]
         p_test = 3000.0
+        pwf_test = pi * 0.5  # 50% drawdown
 
         print(f"\nZ-Factor at {p_test:.0f} psia:")
         print(f"{'Method':>10} | {'Z-Factor':>10} | {'Rate (MSCF/day)':>18}")
         print("-" * 45)
         for method in methods:
-            z_comp = await client.call_tool(
+            z_comp = await call_tool(client, 
                 "gas_z_factor",
                 {
                     "sg": sg,
@@ -124,7 +128,7 @@ async def gas_well_analysis():
                 },
             )
 
-            qg_method = await client.call_tool(
+            qg_method = await call_tool(client, 
                 "gas_rate_radial",
                 {
                     "pi": pi,
@@ -139,6 +143,7 @@ async def gas_well_analysis():
                     "co2": co2,
                     "h2s": h2s,
                     "n2": n2,
+                    "zmethod": method,
                 },
             )
 
@@ -154,7 +159,7 @@ async def gas_well_analysis():
         area = 5000  # Cross-sectional area (ft²)
         length = 2000  # Horizontal length (ft)
 
-        qg_linear = await client.call_tool(
+        qg_linear = await call_tool(client, 
             "gas_rate_linear",
             {
                 "pi": pi,
@@ -189,7 +194,7 @@ async def gas_well_analysis():
         print(f"{'SG':>8} | {'Rate (MSCF/day)':>18}")
         print("-" * 30)
         for sg_test in sg_scenarios:
-            qg_sg = await client.call_tool(
+            qg_sg = await call_tool(client, 
                 "gas_rate_radial",
                 {
                     "pi": pi,

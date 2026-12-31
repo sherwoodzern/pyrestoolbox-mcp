@@ -28,7 +28,7 @@ class GasMatbalRequest(BaseModel):
     water_influx: Optional[List[float]] = Field(
         None, description="Cumulative water influx (optional, for Havlena-Odeh)"
     )
-    z_method: Literal["DAK", "HY", "WYW", "BUR"] = Field("DAK", description="Z-factor method")
+    z_method: Literal["DAK", "HY", "BUR"] = Field("DAK", description="Z-factor method")
     c_method: Literal["PMC", "SUT", "BUR"] = Field("PMC", description="Critical properties method")
     metric: bool = Field(False, description="Use metric units (barsa, degC)")
 
@@ -62,6 +62,6 @@ class OilMatbalRequest(BaseModel):
     cw: float = Field(0.0, ge=0, description="Water compressibility (1/psi | 1/bar)")
     rs_method: Literal["VELAR", "STAN", "VALMC"] = Field("VELAR", description="Solution GOR method")
     bo_method: Literal["MCAIN", "STAN"] = Field("MCAIN", description="Oil FVF method")
-    z_method: Literal["DAK", "HY", "WYW", "BUR"] = Field("DAK", description="Z-factor method")
+    z_method: Literal["DAK", "HY", "BUR"] = Field("DAK", description="Z-factor method")
     c_method: Literal["PMC", "SUT", "BUR"] = Field("PMC", description="Critical properties method")
     metric: bool = Field(False, description="Use metric units")

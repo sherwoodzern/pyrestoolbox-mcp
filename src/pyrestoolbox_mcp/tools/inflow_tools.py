@@ -9,7 +9,7 @@ warnings.filterwarnings("ignore", category=UserWarning, message=".*pkg_resources
 import numpy as np  # noqa: E402
 import pyrestoolbox.oil as oil  # noqa: E402
 import pyrestoolbox.gas as gas  # noqa: E402
-from pyrestoolbox.classes import rs_method, bo_method  # noqa: E402
+from pyrestoolbox.classes import rs_method, bo_method, z_method  # noqa: E402
 from mcp.server.mcpserver import MCPServer  # noqa: E402
 
 from ..models.inflow_models import (  # noqa: E402
@@ -18,6 +18,31 @@ from ..models.inflow_models import (  # noqa: E402
     GasRateRadialRequest,
     GasRateLinearRequest,
 )
+
+
+def _oil_pvt(request: OilRateRadialRequest | OilRateLinearRequest, p: float) -> tuple[float, float]:
+    """Return oil formation volume factor and viscosity at pressure p."""
+    rs = oil.oil_rs(
+        api=request.api,
+        degf=request.degf,
+        p=p,
+        sg_sp=request.sg_g,  # sg_g is used as separator gas SG
+        pb=request.pb,
+        rsb=request.rsb,
+        rsmethod=rs_method.VELAR,
+    )
+    bo = oil.oil_bo(
+        p=p,
+        pb=request.pb,
+        degf=request.degf,
+        rs=rs,
+        rsb=request.rsb,
+        sg_o=oil.oil_sg(api_value=request.api),
+        sg_g=request.sg_g,
+        bomethod=bo_method.MCAIN,
+    )
+    uo = oil.oil_viso(p=p, api=request.api, degf=request.degf, pb=request.pb, rs=rs)
+    return float(bo), float(uo)
 
 
 def register_inflow_tools(mcp: MCPServer) -> None:
@@ -109,92 +134,27 @@ def register_inflow_tools(mcp: MCPServer) -> None:
         provide Rs, Bo, or μo - they are computed internally at average pressure.
         For saturated reservoirs (pi < pb), set vogel=True for accurate two-phase flow.
         """
-        # Convert psd to numpy array for processing
-        psd_array = np.asarray(request.psd)
-        is_scalar = psd_array.ndim == 0
-        if is_scalar:
-            psd_array = np.array([psd_array])
-
-        # Calculate oil specific gravity from API
-        sg_o = oil.oil_sg(api_value=request.api)
-
-        # Calculate solution GOR at sandface pressure(s)
-        # oil_rs uses sg_sp (separator gas SG), use sg_g as separator gas SG
-        oil.oil_rs(
-            api=request.api,
-            degf=request.degf,
-            p=psd_array,
-            sg_sp=request.sg_g,  # Use sg_g as separator gas SG
-            pb=request.pb,
-            rsb=request.rsb,
-            rsmethod=rs_method.VELAR,
-        )
-
-        # Calculate PVT properties at sandface pressure(s)
-        # Use average pressure for PVT calculation (between reservoir and sandface)
-        avg_pressures = (request.pi + psd_array) / 2.0
-
-        # Calculate Rs at average pressures for PVT
-        rs_avg = oil.oil_rs(
-            api=request.api,
-            degf=request.degf,
-            p=avg_pressures,
-            sg_sp=request.sg_g,  # Use sg_g as separator gas SG
-            pb=request.pb,
-            rsb=request.rsb,
-            rsmethod=rs_method.VELAR,
-        )
-
-        # Calculate Bo and uo at average pressures
-        bo_values = oil.oil_bo(
-            p=avg_pressures,
-            pb=request.pb,
-            degf=request.degf,
-            rs=rs_avg,
-            rsb=request.rsb,
-            sg_o=sg_o,
-            sg_g=request.sg_g,
-            bomethod=bo_method.MCAIN,
-        )
-
-        uo_values = oil.oil_viso(
-            p=avg_pressures,
-            api=request.api,
-            degf=request.degf,
-            pb=request.pb,
-            rs=rs_avg,
-        )
-
-        # Convert to scalars if needed
-        if is_scalar:
-            bo_values = (
-                float(bo_values[0]) if isinstance(bo_values, np.ndarray) else float(bo_values)
+        # PVT is evaluated at the average of reservoir and sandface pressure
+        pressures = np.atleast_1d(request.psd).astype(float)
+        rates = []
+        for psd in pressures:
+            bo, uo = _oil_pvt(request, (request.pi + psd) / 2.0)
+            rates.append(
+                oil.oil_rate_radial(
+                    k=request.k,
+                    h=request.h,
+                    pr=request.pi,
+                    pwf=float(psd),
+                    r_w=request.rw,
+                    r_ext=request.re,
+                    uo=uo,
+                    bo=bo,
+                    S=request.s,
+                    vogel=request.vogel,
+                    pb=request.pb,
+                )
             )
-            uo_values = (
-                float(uo_values[0]) if isinstance(uo_values, np.ndarray) else float(uo_values)
-            )
-            psd_array = psd_array[0]
-
-        # Call oil_rate_radial with correct parameters
-        qo = oil.oil_rate_radial(
-            k=request.k,
-            h=request.h,
-            pr=request.pi,
-            pwf=psd_array,
-            r_w=request.rw,
-            r_ext=request.re,
-            uo=uo_values,
-            bo=bo_values,
-            S=request.s,
-            vogel=request.vogel,
-            pb=request.pb,
-        )
-
-        # Convert numpy array to list for JSON serialization
-        if isinstance(qo, np.ndarray):
-            value = qo.tolist()
-        else:
-            value = float(qo)
+        value = [float(q) for q in rates] if isinstance(request.psd, list) else float(rates[0])
 
         method = "Darcy radial flow"
         # Ensure scalar comparison (not array) to avoid "ambiguous truth value" error
@@ -297,77 +257,25 @@ def register_inflow_tools(mcp: MCPServer) -> None:
         provide Rs, Bo, or μo - they are computed internally at average pressure.
         Linear flow is characteristic of horizontal wells and hydraulically fractured wells.
         """
-        # Convert psd to numpy array for processing
-        psd_array = np.asarray(request.psd)
-        is_scalar = psd_array.ndim == 0
-        if is_scalar:
-            psd_array = np.array([psd_array])
-
-        # Calculate oil specific gravity from API
-        sg_o = oil.oil_sg(api_value=request.api)
-
-        # Calculate average pressures for PVT
-        avg_pressures = (request.pi + psd_array) / 2.0
-
-        # Calculate Rs at average pressures
-        rs_avg = oil.oil_rs(
-            api=request.api,
-            degf=request.degf,
-            p=avg_pressures,
-            sg_sp=request.sg_g,  # Use sg_g as separator gas SG
-            pb=request.pb,
-            rsb=request.rsb,
-            rsmethod=rs_method.VELAR,
-        )
-
-        # Calculate Bo and uo at average pressures
-        bo_values = oil.oil_bo(
-            p=avg_pressures,
-            pb=request.pb,
-            degf=request.degf,
-            rs=rs_avg,
-            rsb=request.rsb,
-            sg_o=sg_o,
-            sg_g=request.sg_g,
-            bomethod=bo_method.MCAIN,
-        )
-
-        uo_values = oil.oil_viso(
-            p=avg_pressures,
-            api=request.api,
-            degf=request.degf,
-            pb=request.pb,
-            rs=rs_avg,
-        )
-
-        # Convert to scalars if needed
-        if is_scalar:
-            bo_values = (
-                float(bo_values[0]) if isinstance(bo_values, np.ndarray) else float(bo_values)
+        # PVT is evaluated at the average of reservoir and sandface pressure
+        pressures = np.atleast_1d(request.psd).astype(float)
+        rates = []
+        for psd in pressures:
+            bo, uo = _oil_pvt(request, (request.pi + psd) / 2.0)
+            rates.append(
+                oil.oil_rate_linear(
+                    k=request.k,
+                    pr=request.pi,
+                    pwf=float(psd),
+                    area=request.area,
+                    length=request.length,
+                    uo=uo,
+                    bo=bo,
+                    vogel=False,
+                    pb=request.pb,
+                )
             )
-            uo_values = (
-                float(uo_values[0]) if isinstance(uo_values, np.ndarray) else float(uo_values)
-            )
-            psd_array = psd_array[0]
-
-        # Call oil_rate_linear with correct parameters
-        qo = oil.oil_rate_linear(
-            k=request.k,
-            pr=request.pi,
-            pwf=psd_array,
-            area=request.area,
-            length=request.length,
-            uo=uo_values,
-            bo=bo_values,
-            vogel=False,
-            pb=request.pb,
-        )
-
-        # Convert numpy array to list for JSON serialization
-        if isinstance(qo, np.ndarray):
-            value = qo.tolist()
-        else:
-            value = float(qo)
+        value = [float(q) for q in rates] if isinstance(request.psd, list) else float(rates[0])
 
         return {
             "value": value,
@@ -411,6 +319,8 @@ def register_inflow_tools(mcp: MCPServer) -> None:
           Typical: 0-0.20. Example: 0.0.
         - **n2** (float, optional, default=0.0): N2 mole fraction (0-1).
           Typical: 0-0.10. Example: 0.0.
+        - **zmethod** (str, optional, default="DAK"): Z-factor method used for the gas
+          properties. Options: "DAK", "HY", "BUR".
 
         **Pseudopressure Method:**
         Uses real gas pseudopressure (m(p)) which linearizes the gas diffusivity equation:
@@ -464,18 +374,13 @@ def register_inflow_tools(mcp: MCPServer) -> None:
         simplified Darcy's law for gas. Always account for non-hydrocarbon components
         (H2S, CO2, N2) as they affect Z-factor and flow calculations significantly.
         """
-        # Convert psd to numpy array for processing
-        psd_array = np.asarray(request.psd)
-        is_scalar = psd_array.ndim == 0
-        if is_scalar:
-            psd_array = np.array([psd_array])
 
         # Call gas_rate_radial with correct parameters
         qg = gas.gas_rate_radial(
             k=request.k,
             h=request.h,
             pr=request.pi,
-            pwf=psd_array,
+            pwf=request.psd,
             r_w=request.rw,
             r_ext=request.re,
             degf=request.degf,
@@ -484,6 +389,7 @@ def register_inflow_tools(mcp: MCPServer) -> None:
             h2s=request.h2s,
             co2=request.co2,
             n2=request.n2,
+            zmethod=getattr(z_method, request.zmethod),
         )
 
         # Convert numpy array to list for JSON serialization
@@ -531,6 +437,8 @@ def register_inflow_tools(mcp: MCPServer) -> None:
           Typical: 0-0.20. Example: 0.0.
         - **n2** (float, optional, default=0.0): N2 mole fraction (0-1).
           Typical: 0-0.10. Example: 0.0.
+        - **zmethod** (str, optional, default="DAK"): Z-factor method used for the gas
+          properties. Options: "DAK", "HY", "BUR".
 
         **Flow Geometry:**
         Linear flow occurs in:
@@ -597,17 +505,12 @@ def register_inflow_tools(mcp: MCPServer) -> None:
         (H2S, CO2, N2) as they affect Z-factor and flow calculations significantly.
         Linear flow is characteristic of horizontal wells and hydraulically fractured wells.
         """
-        # Convert psd to numpy array for processing
-        psd_array = np.asarray(request.psd)
-        is_scalar = psd_array.ndim == 0
-        if is_scalar:
-            psd_array = np.array([psd_array])
 
         # Call gas_rate_linear with correct parameters
         qg = gas.gas_rate_linear(
             k=request.k,
             pr=request.pi,
-            pwf=psd_array,
+            pwf=request.psd,
             area=request.area,
             length=request.length,
             degf=request.degf,
@@ -615,6 +518,7 @@ def register_inflow_tools(mcp: MCPServer) -> None:
             h2s=request.h2s,
             co2=request.co2,
             n2=request.n2,
+            zmethod=getattr(z_method, request.zmethod),
         )
 
         # Convert numpy array to list for JSON serialization

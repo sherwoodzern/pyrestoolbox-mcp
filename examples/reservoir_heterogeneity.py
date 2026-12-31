@@ -8,6 +8,8 @@ import asyncio
 from mcp import Client
 from pyrestoolbox_mcp import mcp
 
+from helpers import call_tool
+
 
 async def heterogeneity_analysis():
     """Reservoir heterogeneity analysis workflow."""
@@ -27,7 +29,7 @@ async def heterogeneity_analysis():
         print(f"{'Lorenz Coeff':>15} | {'Beta':>10} | {'Interpretation':>20}")
         print("-" * 50)
         for lc in lorenz_values:
-            beta_result = await client.call_tool(
+            beta_result = await call_tool(client, 
                 "lorenz_to_beta",
                 {"value": lc},
             )
@@ -48,7 +50,7 @@ async def heterogeneity_analysis():
         print(f"{'Beta':>10} | {'Lorenz Coeff':>15} | {'Interpretation':>20}")
         print("-" * 50)
         for beta_val in beta_values:
-            lorenz_result = await client.call_tool(
+            lorenz_result = await call_tool(client, 
                 "beta_to_lorenz",
                 {"value": beta_val},
             )
@@ -68,7 +70,7 @@ async def heterogeneity_analysis():
         flow_fracs = [0.45, 0.25, 0.15, 0.10, 0.05]  # Flow allocation
         perm_fracs = [0.30, 0.25, 0.20, 0.15, 0.10]  # kh allocation
 
-        lorenz_from_data = await client.call_tool(
+        lorenz_from_data = await call_tool(client, 
             "lorenz_from_flow_fractions",
             {
                 "flow_frac": flow_fracs,
@@ -95,7 +97,7 @@ async def heterogeneity_analysis():
         total_h = 100.0  # Total thickness (ft)
         avg_k = 150.0  # Average permeability (mD)
 
-        layer_dist = await client.call_tool(
+        layer_dist = await call_tool(client, 
             "generate_layer_distribution",
             {
                 "lorenz": lorenz_target,
@@ -131,7 +133,7 @@ async def heterogeneity_analysis():
         # Example 5: Flow fractions from Lorenz
         print("\nExample 5: Flow Fractions from Lorenz Coefficient")
         print("-" * 80)
-        flow_profile = await client.call_tool(
+        flow_profile = await call_tool(client, 
             "flow_fractions_from_lorenz",
             {"value": lorenz_target},
         )
@@ -153,7 +155,7 @@ async def heterogeneity_analysis():
         print(f"\n{'Lorenz':>10} | {'k_min (mD)':>15} | {'k_max (mD)':>15} | {'Ratio':>10}")
         print("-" * 55)
         for lc in lorenz_levels:
-            dist = await client.call_tool(
+            dist = await call_tool(client, 
                 "generate_layer_distribution",
                 {
                     "lorenz": lc,

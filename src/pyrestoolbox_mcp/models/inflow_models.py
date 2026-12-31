@@ -1,7 +1,7 @@
 """Pydantic models for Inflow Performance calculations."""
 
 from pydantic import BaseModel, Field, field_validator
-from typing import Union, List
+from typing import Literal, Union, List
 
 
 class OilRateRadialRequest(BaseModel):
@@ -95,6 +95,7 @@ class GasRateRadialRequest(BaseModel):
     h2s: float = Field(0.0, ge=0.0, le=1.0, description="H2S mole fraction (dimensionless)")
     co2: float = Field(0.0, ge=0.0, le=1.0, description="CO2 mole fraction (dimensionless)")
     n2: float = Field(0.0, ge=0.0, le=1.0, description="N2 mole fraction (dimensionless)")
+    zmethod: Literal["DAK", "HY", "BUR"] = Field("DAK", description="Z-factor method")
 
     @field_validator("psd")
     @classmethod
@@ -135,6 +136,7 @@ class GasRateLinearRequest(BaseModel):
     h2s: float = Field(0.0, ge=0.0, le=1.0, description="H2S mole fraction (dimensionless)")
     co2: float = Field(0.0, ge=0.0, le=1.0, description="CO2 mole fraction (dimensionless)")
     n2: float = Field(0.0, ge=0.0, le=1.0, description="N2 mole fraction (dimensionless)")
+    zmethod: Literal["DAK", "HY", "BUR"] = Field("DAK", description="Z-factor method")
 
     @field_validator("psd")
     @classmethod

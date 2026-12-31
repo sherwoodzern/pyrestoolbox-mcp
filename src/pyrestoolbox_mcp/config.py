@@ -51,7 +51,6 @@ CALCULATION_METHODS: Final[dict] = {
     "z_factor": {
         "DAK": "Dranchuk & Abou-Kassem (1975)",
         "HY": "Hall & Yarborough (1973)",
-        "WYW": "Wang, Ye & Wu (2021)",
         "BUR": "Burgoyne, Nielsen & Stanko (2025) - Universal EOS-based (SPE-229932-MS)",
     },
     "critical_properties": {

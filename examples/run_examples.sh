@@ -28,7 +28,7 @@ echo "Running all examples..."
 echo ""
 
 for example in *.py; do
-    if [ "$example" != "__init__.py" ]; then
+    if [ "$example" != "__init__.py" ] && [ "$example" != "helpers.py" ]; then
         echo "=========================================="
         echo "Running $example..."
         echo "=========================================="

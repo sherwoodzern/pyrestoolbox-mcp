@@ -8,6 +8,8 @@ import asyncio
 from mcp import Client
 from pyrestoolbox_mcp import mcp
 
+from helpers import call_tool
+
 
 async def pvt_workflow():
     """Complete PVT analysis workflow."""
@@ -35,7 +37,7 @@ async def pvt_workflow():
         # Step 1: Calculate bubble point
         print("\nStep 1: Calculate Bubble Point Pressure")
         print("-" * 80)
-        pb_result = await client.call_tool(
+        pb_result = await call_tool(client, 
             "oil_bubble_point",
             {
                 "api": api,
@@ -55,7 +57,7 @@ async def pvt_workflow():
         pressures.sort()
 
         # Calculate Rs at all pressures
-        rs_result = await client.call_tool(
+        rs_result = await call_tool(client, 
             "oil_solution_gor",
             {
                 "api": api,
@@ -69,7 +71,7 @@ async def pvt_workflow():
         )
 
         # Calculate Bo at all pressures
-        bo_result = await client.call_tool(
+        bo_result = await call_tool(client, 
             "oil_formation_volume_factor",
             {
                 "api": api,
@@ -84,7 +86,7 @@ async def pvt_workflow():
         )
 
         # Calculate viscosity
-        uo_result = await client.call_tool(
+        uo_result = await call_tool(client, 
             "oil_viscosity",
             {
                 "api": api,
@@ -98,7 +100,7 @@ async def pvt_workflow():
         )
 
         # Calculate density
-        deno_result = await client.call_tool(
+        deno_result = await call_tool(client, 
             "oil_density",
             {
                 "p": pressures,
@@ -149,9 +151,10 @@ async def pvt_workflow():
         print(f"Wellbore Radius: {rw:.2f} ft")
 
         # Generate IPR
-        pwf_values = [pi * (1 - i / 10) for i in range(11)]  # 0% to 100% drawdown
+        # Sandface pressure must be positive, so the last point is atmospheric pressure
+        pwf_values = [max(pi * (1 - i / 10), 14.7) for i in range(11)]
 
-        qo_result = await client.call_tool(
+        qo_result = await call_tool(client, 
             "oil_rate_radial",
             {
                 "pi": pi,
