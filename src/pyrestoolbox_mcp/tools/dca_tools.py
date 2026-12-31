@@ -12,6 +12,7 @@ from ..models.dca_models import (
     CompareDeclineFitsRequest,
     FitDeclineRequest,
     FitDeclineCumRequest,
+    HoldbackDeclineTestRequest,
     DeclineForecastRequest,
     ArpsRateRequest,
     ArpsCumRequest,
@@ -300,6 +301,87 @@ def register_dca_tools(mcp: MCPServer) -> None:
         fitted = [f for f in fits if "error" not in f]
         best = max(fitted, key=lambda f: f["r_squared"])["method"] if fitted else None
         return {"fits": fits, "highest_r_squared": best}
+
+    @mcp.tool()
+    def holdback_decline_test(request: HoldbackDeclineTestRequest) -> dict[str, Any]:
+        """Test which decline model best predicts production it was not fitted to.
+
+        **PRODUCTION ANALYSIS TOOL** - Holds back the most recent part of the history,
+        fits exponential, harmonic and hyperbolic decline to the earlier part, forecasts
+        the held-back period with each, and reports how far each forecast was from the
+        actual rates. Use it to choose the model for a well's forecast.
+
+        **Parameters:**
+        - **time** (list[float], required): Time array in ascending order.
+        - **rates** (list[float], required): Production rate array. All values must be > 0.
+        - **holdback_fraction** (float, optional, default=0.25): Fraction of the latest
+          points held back from the fit. At least 3 points must remain for fitting.
+
+        **Returns:**
+        - `fit_points`: number of points used for fitting.
+        - `holdback`: the held-back `time` and `actual` rates.
+        - `models`: per model, the fitted qi, di, b, the `predicted` rates for the
+          held-back period, `mean_abs_pct_error` (average size of the error, %) and
+          `mean_pct_error` (bias, %: positive means the model over-forecast), or `error`
+          if the model could not be fitted.
+        - `lowest_error`: the method with the smallest `mean_abs_pct_error`.
+
+        **Example:**
+        ```json
+        {"time": [0,1,2,3,4,5,6,7,8,9,10,11], "rates": [1000,905,819,741,670,607,549,497,449,407,368,333]}
+        ```
+        """
+        t = np.asarray(request.time, dtype=float)
+        q = np.asarray(request.rates, dtype=float)
+        n_held = max(1, round(t.size * request.holdback_fraction))
+        t_fit, q_fit, t_held, q_held = t[:-n_held], q[:-n_held], t[-n_held:], q[-n_held:]
+        log.debug(
+            f"holdback_decline_test: fitting t={t_fit[0]:g}..{t_fit[-1]:g} ({t_fit.size} points), "
+            f"testing t={t_held[0]:g}..{t_held[-1]:g} ({n_held} points)"
+        )
+
+        models = []
+        for method in ("exponential", "harmonic", "hyperbolic"):
+            try:
+                fit = dca.fit_decline(t=t_fit, q=q_fit, method=method)
+            except RuntimeError as exc:  # raised when this model cannot describe the data
+                log.debug(f"holdback_decline_test: {method} failed: {exc}")
+                models.append({"method": method, "error": str(exc)})
+                continue
+            predicted = np.asarray(dca.arps_rate(fit.qi, fit.di, fit.b, t_held), dtype=float)
+            pct_error = 100.0 * (predicted - q_held) / q_held
+            models.append(
+                {
+                    "method": method,
+                    "qi": float(fit.qi),
+                    "di": float(fit.di),
+                    "b": float(fit.b),
+                    "predicted": predicted.tolist(),
+                    "mean_abs_pct_error": float(np.mean(np.abs(pct_error))),
+                    "mean_pct_error": float(np.mean(pct_error)),
+                }
+            )
+            if log.isEnabledFor(logging.DEBUG):
+                log.debug(
+                    f"holdback_decline_test: {method} qi={fit.qi:.6g}, di={fit.di:.6g}, b={fit.b:g}; "
+                    f"pct_error = 100 * (predicted - actual) / actual"
+                )
+                log.debug(f"{'t':>10} {'actual':>14} {'predicted':>14} {'pct_error':>10}")
+                for t_i, actual, pred, err in zip(t_held, q_held, predicted, pct_error):
+                    log.debug(f"{t_i:>10.4g} {actual:>14.6g} {pred:>14.6g} {err:>10.2f}")
+                log.debug(
+                    f"holdback_decline_test: {method} mean_abs_pct_error={np.mean(np.abs(pct_error)):.2f}, "
+                    f"mean_pct_error={np.mean(pct_error):.2f}"
+                )
+
+        fitted = [m for m in models if "error" not in m]
+        best = min(fitted, key=lambda m: m["mean_abs_pct_error"])["method"] if fitted else None
+        return {
+            "fit_points": int(t_fit.size),
+            "holdback": {"time": t_held.tolist(), "actual": q_held.tolist()},
+            "models": models,
+            "lowest_error": best,
+        }
 
     @mcp.tool()
     def fit_decline_cumulative(request: FitDeclineCumRequest) -> dict[str, Any]:

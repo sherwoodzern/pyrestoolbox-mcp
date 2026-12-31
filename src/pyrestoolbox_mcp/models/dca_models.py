@@ -30,6 +30,23 @@ class FitDeclineRequest(CompareDeclineFitsRequest):
     )
 
 
+class HoldbackDeclineTestRequest(BaseModel):
+    """Request model for testing decline models against held-back production data."""
+
+    time: List[float] = Field(..., description="Time array in ascending order")
+    rates: List[float] = Field(..., description="Production rate array (must be > 0)")
+    holdback_fraction: float = Field(
+        0.25, gt=0, lt=1, description="Fraction of the latest points held back from the fit"
+    )
+
+    @field_validator("rates")
+    @classmethod
+    def validate_rates(cls, v):
+        if not all(r > 0 for r in v):
+            raise ValueError("All rate values must be positive")
+        return v
+
+
 class FitDeclineCumRequest(BaseModel):
     """Request model for decline curve fitting to rate vs cumulative data."""
 

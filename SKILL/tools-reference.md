@@ -1,6 +1,6 @@
 # pyResToolbox MCP — Complete Tool Reference
 
-All 109 tools with exact parameter names, types, constraints, defaults, and descriptions.
+All 110 tools with exact parameter names, types, constraints, defaults, and descriptions.
 Generated from source code at https://github.com/gabrielserrao/pyrestoolbox-mcp
 
 ---
@@ -68,6 +68,15 @@ Fit exponential, harmonic and hyperbolic decline to the same data, side by side.
 | `rates` | float or List[float] | **required** |  | Production rate array (must be > 0) |
 | `t_start` | float | None |  | Start of fitting window (inclusive) |
 | `t_end` | float | None |  | End of fitting window (inclusive) |
+
+### `holdback_decline_test`
+Test which decline model best predicts production it was not fitted to.
+
+| Parameter | Type | Default | Constraint | Description |
+|-----------|------|---------|------------|-------------|
+| `time` | float or List[float] | **required** |  | Time array in ascending order |
+| `rates` | float or List[float] | **required** |  | Production rate array (must be > 0) |
+| `holdback_fraction` | float | 0.25 | > 0, < 1 | Fraction of the latest points held back from the fit |
 
 ### `fit_decline_cumulative`
 Fit a decline curve model to rate vs cumulative production data.
