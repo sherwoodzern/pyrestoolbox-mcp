@@ -180,7 +180,9 @@ async def test_oil_compressibility(mcp_client, sample_oil_params):
 
 
 OIL = {"api": 35.0, "degf": 180.0, "sg_g": 0.75, "pb": 3500.0, "rsb": 800.0}
-EVOLVED_GAS = {"api": 35.0, "degf": 180.0, "sg_g": 0.75, "rsb": 800.0}
+EVOLVED_GAS = {
+    "api": 35.0, "degf": 180.0, "sg_g": 0.75, "psep": 100.0, "degf_sp": 100.0, "rsp": 720.0
+}
 
 
 @pytest.mark.anyio
@@ -189,17 +191,23 @@ async def test_evolved_gas_sg(mcp_client):
     result = await mcp_client.call_tool(
         "evolved_gas_sg", {"request": {**EVOLVED_GAS, "p": [500.0, 3000.0]}}
     )
+    from pyrestoolbox import oil
+
+    rsb = 720.0 + oil.oil_rs_st(psp=100.0, degf_sp=100.0, api=35.0)
+    expected = oil.sg_evolved_gas(p=500.0, degf=180.0, rsb=rsb, api=35.0, sg_sp=0.75)
     low, high = result.structured_content["value"]
-    assert low == pytest.approx(0.8012, abs=1e-4)
+    assert result.structured_content["rsb_scf_stb"] == pytest.approx(rsb)
+    assert low == pytest.approx(expected)
+    assert low > 0.75
     assert high == pytest.approx(0.75)
 
 
 @pytest.mark.anyio
-async def test_evolved_gas_sg_uses_rsb_and_metric_units(mcp_client):
-    """The result depends on rsb, and metric inputs give the same answer as field inputs."""
+async def test_evolved_gas_sg_uses_separator_gor_and_metric_units(mcp_client):
+    """The result depends on rsp, and metric inputs give the same answer as field inputs."""
     field = await mcp_client.call_tool("evolved_gas_sg", {"request": {**EVOLVED_GAS, "p": 500.0}})
     other_gor = await mcp_client.call_tool(
-        "evolved_gas_sg", {"request": {**EVOLVED_GAS, "rsb": 400.0, "p": 500.0}}
+        "evolved_gas_sg", {"request": {**EVOLVED_GAS, "rsp": 300.0, "p": 500.0}}
     )
     metric = await mcp_client.call_tool(
         "evolved_gas_sg",
@@ -208,8 +216,10 @@ async def test_evolved_gas_sg_uses_rsb_and_metric_units(mcp_client):
                 "api": 35.0,
                 "sg_g": 0.75,
                 "degf": (180.0 - 32.0) / 1.8,
-                "rsb": 800.0 * 0.17810760667903522,
                 "p": 500.0 * 0.0689475729,
+                "psep": 100.0 * 0.0689475729,
+                "degf_sp": (100.0 - 32.0) / 1.8,
+                "rsp": 720.0 * 0.17810760667903522,
                 "metric": True,
             }
         },
@@ -220,6 +230,41 @@ async def test_evolved_gas_sg_uses_rsb_and_metric_units(mcp_client):
 
 
 STOCK_TANK = {"api": 35.0, "sg_g": 0.75, "psep": 100.0, "degf_sp": 100.0, "rsp": 720.0}
+
+
+@pytest.mark.anyio
+async def test_evolved_gas_sg_rsb_override(mcp_client):
+    """A given rsb is used as is, with or without separator conditions; one of them is required."""
+    from pyrestoolbox import oil
+
+    oil_only = {"api": 35.0, "degf": 180.0, "sg_g": 0.75, "p": 500.0}
+    expected = oil.sg_evolved_gas(p=500.0, degf=180.0, rsb=800.0, api=35.0, sg_sp=0.75)
+
+    for request in ({**oil_only, "rsb": 800.0}, {**EVOLVED_GAS, "p": 500.0, "rsb": 800.0}):
+        result = await mcp_client.call_tool("evolved_gas_sg", {"request": request})
+        assert result.structured_content["rsb_scf_stb"] == pytest.approx(800.0)
+        assert result.structured_content["value"] == pytest.approx(expected)
+
+    metric = await mcp_client.call_tool(
+        "evolved_gas_sg",
+        {
+            "request": {
+                "api": 35.0,
+                "sg_g": 0.75,
+                "degf": (180.0 - 32.0) / 1.8,
+                "p": 500.0 * 0.0689475729,
+                "rsb": 800.0 * 0.17810760667903522,
+                "metric": True,
+            }
+        },
+    )
+    assert metric.structured_content["value"] == pytest.approx(expected)
+
+    missing = await mcp_client.call_tool(
+        "evolved_gas_sg", {"request": {**oil_only, "psep": 100.0, "rsp": 720.0}}
+    )
+    assert missing.is_error
+    assert "Provide rsb, or all of psep, degf_sp and rsp" in missing.content[0].text
 
 
 @pytest.mark.anyio

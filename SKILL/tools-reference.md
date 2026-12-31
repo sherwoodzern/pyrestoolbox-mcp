@@ -1172,8 +1172,13 @@ Calculate evolved gas specific gravity.
 | `degf` | float | **required** | gt=-460, lt=1000 | Temperature (degrees Fahrenheit) |
 | `sg_g` | float | **required** | ge=0, le=3 | Separator gas specific gravity |
 | `p` | float or List[float] | **required** |  | Pressure (psia) - scalar or array |
-| `rsb` | float | **required** | ge=0 | Solution GOR at bubble point (scf/stb) |
+| `psep` | float | None | gt=0 | Separator pressure (psia) |
+| `degf_sp` | float | None | gt=-460, lt=1000 | Separator temperature (degrees Fahrenheit) |
+| `rsp` | float | None | gt=0 | Separator GOR (scf/stb) |
+| `rsb` | float | None | gt=0 | Solution GOR at bubble point (scf/stb). Overrides the value derived from psep, degf_sp and rsp |
 | `metric` | bool | False |  | Use metric units (barsa, degC, sm3/sm3) |
+
+Provide `rsb`, or all of `psep`, `degf_sp` and `rsp`.
 
 ### `stock_tank_gas_sg`
 Calculate stock tank gas specific gravity.

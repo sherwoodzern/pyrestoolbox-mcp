@@ -1,6 +1,6 @@
 """Pydantic models for Oil PVT calculations."""
 
-from pydantic import BaseModel, Field, field_validator, ConfigDict
+from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 from typing import Literal, Union, List, Optional
 
 
@@ -245,7 +245,17 @@ class EvolvedGasSGRequest(BaseModel):
     degf: float = Field(..., gt=-460, lt=1000, description="Temperature (degrees Fahrenheit)")
     sg_g: float = Field(..., ge=0, le=3, description="Separator gas specific gravity")
     p: Union[float, List[float]] = Field(..., description="Pressure (psia) - scalar or array")
-    rsb: float = Field(..., ge=0, description="Solution GOR at bubble point (scf/stb)")
+    psep: Optional[float] = Field(None, gt=0, description="Separator pressure (psia)")
+    degf_sp: Optional[float] = Field(
+        None, gt=-460, lt=1000, description="Separator temperature (degrees Fahrenheit)"
+    )
+    rsp: Optional[float] = Field(None, gt=0, description="Separator GOR (scf/stb)")
+    rsb: Optional[float] = Field(
+        None,
+        gt=0,
+        description="Solution GOR at bubble point (scf/stb). Overrides the value "
+        "derived from psep, degf_sp and rsp",
+    )
     metric: bool = Field(False, description="Use metric units (barsa, degC, sm3/sm3)")
 
     @field_validator("p")
@@ -258,6 +268,12 @@ class EvolvedGasSGRequest(BaseModel):
             if v <= 0:
                 raise ValueError("Pressure must be positive")
         return v
+
+    @model_validator(mode="after")
+    def require_rsb_or_separator_conditions(self):
+        if self.rsb is None and None in (self.psep, self.degf_sp, self.rsp):
+            raise ValueError("Provide rsb, or all of psep, degf_sp and rsp")
+        return self
 
 
 class StockTankGasSGRequest(BaseModel):
