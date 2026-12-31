@@ -200,6 +200,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `auto_decline_forecast` tool: picks the model with the hold-back test, refits it on the full history and returns the future forecast in one call
 - `--debug` option: logs decline curve calculation details (fitted qi/di, forecast steps) to stderr
 
+### Fixed
+- `calculate_brine_properties` failed on every call with pyrestoolbox 3.10, which returns compressibility as an undersaturated/saturated pair; the tool now returns `compressibility` (undersaturated) and `compressibility_saturated`
+- `calculate_brine_properties` density was the library's g/cm3 value labelled as lb/cuft or kg/m3; it is now converted to the labelled unit
+- `calculate_brine_properties` accepts a list of pressures or temperatures as documented
+- `examples/brine_properties_example.py` updated to the `mcp.Client` API
+
 ### Changed
 - Replaced the deprecated FastMCP framework with `MCPServer` from the official MCP Python SDK (`mcp>=2,<3`)
 - Server is started with `pyrestoolbox-mcp`, `python -m pyrestoolbox_mcp` or `python server.py` instead of `fastmcp run server.py`

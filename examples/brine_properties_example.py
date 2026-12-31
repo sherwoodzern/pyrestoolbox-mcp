@@ -5,132 +5,68 @@ salinities and dissolved gas conditions.
 """
 
 import asyncio
+
 from mcp import Client
 from pyrestoolbox_mcp import mcp
 
 
+async def brine_properties(client: Client, **request) -> dict:
+    """Call calculate_brine_properties and return its result dictionary."""
+    result = await client.call_tool("calculate_brine_properties", {"request": request})
+    return result.structured_content
+
+
+def print_properties(result: dict) -> None:
+    """Print the main brine properties with their units."""
+    units = result["units"]
+    print(f"Density: {result['density']:.4f} {units['density']}")
+    print(f"Viscosity: {result['viscosity']:.4f} {units['viscosity']}")
+    print(f"Compressibility: {result['compressibility']:.2e} {units['compressibility']}")
+    print(
+        f"Formation Volume Factor: {result['formation_volume_factor']:.4f} "
+        f"{units['formation_volume_factor']}"
+    )
+
+
 async def brine_properties_example():
     """Brine properties calculation examples."""
-
-    # Client context
-
     async with Client(mcp) as client:
         print("=" * 80)
         print("Brine Properties Calculation Examples")
         print("=" * 80)
 
-        # Example 1: Fresh water properties
         print("\nExample 1: Fresh Water Properties")
         print("-" * 80)
-        fresh_result = await client.call_tool(
-            "calculate_brine_properties",
-            {
-                "p": 3000.0,
-                "degf": 175.0,
-                "wt": 0.0,
-                "ch4": 0.0,
-                "co2": 0.0,
-            },
-        )
-        print(f"Pressure: {3000:.0f} psia, Temperature: {175:.0f} degF")
-        units = fresh_result['units']
-        print(f"Density: {fresh_result['density']:.4f} {units['density']}")
-        print(f"Viscosity: {fresh_result['viscosity']:.4f} {units['viscosity']}")
-        print(f"Compressibility: {fresh_result['compressibility']:.2e} {units['compressibility']}")
-        print(f"Formation Volume Factor: {fresh_result['formation_volume_factor']:.4f} {units['formation_volume_factor']}")
+        print("Pressure: 3000 psia, Temperature: 175 degF")
+        print_properties(await brine_properties(client, p=3000.0, degf=175.0, wt=0.0))
 
-        # Example 2: Saline brine (5% NaCl)
         print("\nExample 2: Saline Brine (5% NaCl)")
         print("-" * 80)
-        saline_result = await client.call_tool(
-            "calculate_brine_properties",
-            {
-                "p": 3000.0,
-                "degf": 175.0,
-                "wt": 5.0,
-                "ch4": 0.0,
-                "co2": 0.0,
-            },
-        )
-        print(f"Pressure: {3000:.0f} psia, Temperature: {175:.0f} degF, Salinity: 5% NaCl")
-        units = saline_result['units']
-        print(f"Density: {saline_result['density']:.4f} {units['density']}")
-        print(f"Viscosity: {saline_result['viscosity']:.4f} {units['viscosity']}")
-        print(f"Compressibility: {saline_result['compressibility']:.2e} {units['compressibility']}")
-        print(f"Formation Volume Factor: {saline_result['formation_volume_factor']:.4f} {units['formation_volume_factor']}")
+        print("Pressure: 3000 psia, Temperature: 175 degF, Salinity: 5% NaCl")
+        print_properties(await brine_properties(client, p=3000.0, degf=175.0, wt=5.0))
 
-        # Example 3: Methane-saturated brine
         print("\nExample 3: Methane-Saturated Brine")
         print("-" * 80)
-        ch4_result = await client.call_tool(
-            "calculate_brine_properties",
-            {
-                "p": 3000.0,
-                "degf": 175.0,
-                "wt": 3.0,
-                "ch4": 1.0,
-                "co2": 0.0,
-            },
-        )
-        print(f"Pressure: {3000:.0f} psia, Temperature: {175:.0f} degF")
-        print(f"Salinity: 3% NaCl, CH4: Saturated")
-        units = ch4_result['units']
-        print(f"Density: {ch4_result['density']:.4f} {units['density']}")
-        print(f"Viscosity: {ch4_result['viscosity']:.4f} {units['viscosity']}")
-        print(f"Compressibility: {ch4_result['compressibility']:.2e} {units['compressibility']}")
-        print(f"Formation Volume Factor: {ch4_result['formation_volume_factor']:.4f} {units['formation_volume_factor']}")
+        print("Pressure: 3000 psia, Temperature: 175 degF")
+        print("Salinity: 3% NaCl, CH4: Saturated")
+        print_properties(await brine_properties(client, p=3000.0, degf=175.0, wt=3.0, ch4=1.0))
 
-        # Example 4: Pressure and temperature effects
         print("\nExample 4: Pressure and Temperature Effects")
         print("-" * 80)
-        pressures = [1000, 2000, 3000, 4000, 5000]
-        temperatures = [100, 150, 200, 250]
-
+        pressures = [1000.0, 2000.0, 3000.0, 4000.0, 5000.0]
         print("\nBrine Density (lb/cuft) vs Pressure and Temperature:")
-        print(f"{'T (degF)':>10}", end="")
-        for p in pressures:
-            print(f" | P={p:4.0f}", end="")
-        print()
+        print(f"{'T (degF)':>10}" + "".join(f" | P={p:4.0f}" for p in pressures))
+        for temp in [100.0, 150.0, 200.0, 250.0]:
+            result = await brine_properties(client, p=pressures, degf=temp, wt=5.0)
+            print(f"{temp:10.0f}" + "".join(f" | {den:7.4f}" for den in result["density"]))
 
-        for temp in temperatures:
-            result = await client.call_tool(
-                "calculate_brine_properties",
-                {
-                    "p": pressures,
-                    "degf": temp,
-                    "wt": 5.0,
-                    "ch4": 0.0,
-                    "co2": 0.0,
-                },
-            )
-            densities = result["density"]
-            print(f"{temp:10.0f}", end="")
-            for den in densities:
-                print(f" | {den:7.4f}", end="")
-            print()
-
-        # Example 5: Salinity effects
         print("\nExample 5: Salinity Effects on Brine Properties")
         print("-" * 80)
-        salinities = [0, 1, 3, 5, 10, 15, 20]
-
-        print(f"{'Salinity (%NaCl)':>18} | {'Density (lb/cf)':>15} | {'Viscosity (cP)':>15}")
-        print("-" * 55)
-        for wt in salinities:
-            result = await client.call_tool(
-                "calculate_brine_properties",
-                {
-                    "p": 3000.0,
-                    "degf": 175.0,
-                    "wt": wt,
-                    "ch4": 0.0,
-                    "co2": 0.0,
-                },
-            )
-            print(
-                f"{wt:18.1f} | {result['density']:15.4f} | "
-                f"{result['viscosity']:15.4f}"
-            )
+        print(f"{'Salinity (%NaCl)':>18} | {'Density (lb/cuft)':>17} | {'Viscosity (cP)':>15}")
+        print("-" * 57)
+        for wt in [0.0, 1.0, 3.0, 5.0, 10.0, 15.0, 20.0]:
+            result = await brine_properties(client, p=3000.0, degf=175.0, wt=wt)
+            print(f"{wt:18.1f} | {result['density']:17.4f} | {result['viscosity']:15.4f}")
 
         print("\n" + "=" * 80)
         print("Brine Properties Examples completed successfully!")
@@ -139,5 +75,3 @@ async def brine_properties_example():
 
 if __name__ == "__main__":
     asyncio.run(brine_properties_example())
-
-
