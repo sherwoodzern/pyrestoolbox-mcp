@@ -36,6 +36,18 @@ from ..models.geomech_models import (
     CriticalDrawdownRequest,
 )
 
+_CORRELATION_FOR_LITHOLOGY = {
+    "sandstone": "eissa_kazi",
+    "carbonate": "plona_cook",
+    "shale": "linear",
+}
+# Static/dynamic factors for Young's modulus and Poisson's ratio
+_STATIC_FACTORS = {
+    "eissa_kazi": (0.541, 0.87),
+    "plona_cook": (0.70, 0.90),
+    "linear": (0.60, 0.85),
+}
+
 
 def register_geomech_tools(mcp: MCPServer) -> None:
     """Register all geomechanics-related tools with the MCP server."""
@@ -270,10 +282,9 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         - **pore_pressure** (float, required): Formation pore pressure (psi)
         - **poisson_ratio** (float, required): Poisson's ratio (0.15-0.40 typical)
           Sand: 0.15-0.25, Shale: 0.25-0.35, Carbonate: 0.20-0.30
-        - **tectonic_factor** (float, optional, default=0.0): Tectonic stress multiplier
-          0.0 = passive/normal faulting regime
-          0.5 = strike-slip regime
-          1.0 = reverse faulting regime
+        - **tectonic_factor** (float, optional, default=0.0): Where σH sits between
+          σh (0.0) and the vertical stress (1.0). σH never exceeds the vertical
+          stress, so this model always describes a normal faulting state.
         - **biot_coefficient** (float, optional, default=1.0): Biot coefficient
 
         **Returns:**
@@ -285,12 +296,13 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         - **inputs** (dict): Echo of input parameters
 
         **Formulas:**
-        σh_min = (ν/(1-ν)) × (σv - αPp) + αPp + σtectonic
+        σh_min = (ν/(1-ν)) × (σv - αPp) + αPp
+        σH_max = σh_min + tectonic_factor × (σv - σh_min)
 
-        Stress regimes:
-        - Normal: σv > σH > σh (tectonic_factor ≈ 0)
-        - Strike-slip: σH > σv > σh (tectonic_factor ≈ 0.5)
-        - Reverse: σH > σh > σv (tectonic_factor ≈ 1.0)
+        Stress regime, from the order of the stresses:
+        - Normal: σv ≥ σH ≥ σh
+        - Strike-slip: σH > σv ≥ σh
+        - Reverse: σH ≥ σh > σv
 
         **Applications:**
         - Wellbore stability analysis
@@ -326,10 +338,10 @@ def register_geomech_tools(mcp: MCPServer) -> None:
             request.vertical_stress - sigma_h_min
         )
 
-        # Determine stress regime
-        if request.tectonic_factor < 0.3:
+        # Stress regime from the order of the three stresses
+        if sigma_h_max <= request.vertical_stress:
             stress_regime = "normal"
-        elif request.tectonic_factor < 0.7:
+        elif sigma_h_min <= request.vertical_stress:
             stress_regime = "strike-slip"
         else:
             stress_regime = "reverse"
@@ -525,8 +537,10 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         # Maximum principal stress at failure (Mohr-Coulomb criterion)
         max_principal_stress = ucs + q_factor * request.effective_stress_min
 
-        # Average normal stress on failure plane
-        sigma_n = (max_principal_stress + request.effective_stress_min) / 2
+        # Normal stress on the failure plane
+        sigma_n = (max_principal_stress + request.effective_stress_min) / 2 - (
+            max_principal_stress - request.effective_stress_min
+        ) / 2 * sin_phi
 
         # Shear strength on failure plane
         shear_strength = request.cohesion + sigma_n * tan_phi
@@ -551,7 +565,8 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         **Parameters:**
         - **dynamic_youngs** (float, optional): Dynamic Young's modulus from logs (psi)
         - **dynamic_poisson** (float, optional): Dynamic Poisson's ratio from logs
-        - **correlation** (str, optional, default="eissa_kazi"): Correlation method
+        - **correlation** (str, optional): Correlation method. Defaults to the one for
+          the lithology: sandstone "eissa_kazi", carbonate "plona_cook", shale "linear"
           Options: "eissa_kazi", "plona_cook", "linear"
         - **lithology** (str, optional, default="sandstone"): Rock type
           Options: "sandstone", "shale", "carbonate"
@@ -595,15 +610,8 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         Expected: Estatic ≈ 811,500 psi, νstatic ≈ 0.174
         """
         # Select correlation coefficients based on method and lithology
-        if request.correlation == "eissa_kazi" or request.lithology == "sandstone":
-            E_factor = 0.541
-            nu_factor = 0.87
-        elif request.correlation == "plona_cook" or request.lithology == "carbonate":
-            E_factor = 0.70
-            nu_factor = 0.90
-        else:  # linear or shale
-            E_factor = 0.60
-            nu_factor = 0.85
+        correlation = request.correlation or _CORRELATION_FOR_LITHOLOGY[request.lithology]
+        E_factor, nu_factor = _STATIC_FACTORS[correlation]
 
         # Apply conversions
         static_youngs = None
@@ -619,6 +627,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
             "static_youngs": float(static_youngs) if static_youngs is not None else None,
             "static_poisson": float(static_poisson) if static_poisson is not None else None,
             "correction_factor": float(E_factor),
+            "correlation_used": correlation,
             "units": "psi (except Poisson's ratio is dimensionless)",
             "inputs": request.model_dump(),
         }
@@ -719,36 +728,39 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         # Failure stress at this confining pressure
         sigma_failure = ucs + q * max(sigma_r_eff, 0)
 
-        # Calculate breakout width (simplified)
-        if sigma_theta_eff < 0:  # Compressive failure
-            # Estimate breakout width from stress ratio
-            stress_ratio = abs(sigma_theta_eff) / sigma_failure
-            if stress_ratio > 1.0:
-                # Simplified breakout width estimation
-                breakout_width = min(180.0, 60.0 * (stress_ratio - 1.0))
-                if breakout_width < 30:
-                    failure_status = "minor_breakout"
-                elif breakout_width < 90:
-                    failure_status = "moderate_breakout"
-                else:
-                    failure_status = "severe_breakout"
-            else:
-                breakout_width = 0.0
-                failure_status = "stable"
-        else:
+        # The wall fails wherever the effective hoop stress exceeds the rock strength.
+        # The breakout edge is the angle from σH where the two are equal:
+        # σH + σh - 2(σH - σh)cos2θ - Pmud - Pp = σfailure
+        if sigma_theta_eff <= sigma_failure:
             breakout_width = 0.0
             failure_status = "stable"
+        else:
+            anisotropy = request.sigma_h_max - request.sigma_h_min
+            mean_excess = (
+                request.sigma_h_max
+                + request.sigma_h_min
+                - mud_pressure
+                - request.pore_pressure
+                - sigma_failure
+            )
+            if mean_excess >= 2 * anisotropy:
+                breakout_width = 180.0  # Fails all the way round
+            else:
+                edge_angle = 0.5 * np.rad2deg(np.arccos(mean_excess / (2 * anisotropy)))
+                breakout_width = 180.0 - 2 * edge_angle
+            if breakout_width < 30:
+                failure_status = "minor_breakout"
+            elif breakout_width < 90:
+                failure_status = "moderate_breakout"
+            else:
+                failure_status = "severe_breakout"
 
-        # Calculate critical mud weight to prevent breakout
-        # Set sigma_theta_eff = sigma_failure and solve for mud_pressure
-        sigma_theta_target = sigma_failure + request.pore_pressure
+        # Mud pressure at which the most compressed point (θ = 90°) is just at failure:
+        # 3σH - σh - Pmud - Pp = UCS + q(Pmud - Pp)
         mud_pressure_critical = (
-            request.sigma_h_max
-            + request.sigma_h_min
-            - 2 * (request.sigma_h_max - request.sigma_h_min)
-            - sigma_theta_target
-        )
-        critical_mud_weight = mud_pressure_critical / (0.052 * depth_est)
+            3 * request.sigma_h_max - request.sigma_h_min - ucs + (q - 1) * request.pore_pressure
+        ) / (1 + q)
+        critical_mud_weight = max(mud_pressure_critical, 0.0) / (0.052 * depth_est)
 
         return {
             "breakout_width": float(breakout_width),
@@ -829,9 +841,8 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         else:  # matthews_kelly
             # Matthews-Kelly method with assumed Ki = 0.75 (typical)
             Ki = 0.75
-            overburden_grad = request.vertical_stress / request.depth
             fracture_pressure = (
-                overburden_grad * (request.depth - 1000) * (Ki) + request.pore_pressure
+                Ki * (request.vertical_stress - request.pore_pressure) + request.pore_pressure
             )
 
         # Calculate gradient
@@ -999,39 +1010,19 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         }
         ```
         """
-        # For vertical well (simplified)
-        # Minimum tangential stress occurs perpendicular to sigma_h_max
-        # σθ_min = 3×σh_min - σh_max - Pmud
-
-        # Calculate Mohr-Coulomb parameters
+        # Vertical well. The most compressed point of the wall is at 90° to σH, where
+        # the effective hoop stress is 3σH - σh - Pmud - Pp and the effective radial
+        # stress is Pmud - Pp. Mohr-Coulomb failure there:
+        # 3σH - σh - Pmud - Pp = UCS + q(Pmud - Pp)
         phi_rad = np.deg2rad(request.friction_angle)
         sin_phi = np.sin(phi_rad)
-
-        # UCS from cohesion
-        cos_phi = np.cos(phi_rad)
-        ucs = 2 * request.cohesion * cos_phi / (1 - sin_phi)
-
-        # For critical case at breakout location (θ = 90°)
-        # σθ = σh_max + σh_min - 2(σh_max - σh_min) - Pmud
-        # σθ = 3σh_min - σh_max - Pmud
-
-        # Radial effective stress (confining) = Pmud - Pp
-        # Tangential effective stress = (3σh_min - σh_max - Pmud) - Pp
-
-        # At failure: |σθ_eff| = UCS + q × σr_eff
-        # Solving for Pmud:
-
-        # Conservative approach: assume σr_eff ≈ 0 (worst case)
-        # |σθ_eff| = UCS
-        # (3σh_min - σh_max - Pmud - Pp) = -UCS (compressive)
-        # Pmud = 3σh_min - σh_max - Pp + UCS
+        ucs = 2 * request.cohesion * np.cos(phi_rad) / (1 - sin_phi)
+        q = (1 + sin_phi) / (1 - sin_phi)
 
         collapse_pressure = (
-            3 * request.sigma_h_min - request.sigma_h_max - request.pore_pressure + ucs
-        )
-
-        # Ensure positive pressure
-        collapse_pressure = max(collapse_pressure, request.pore_pressure + 100)
+            3 * request.sigma_h_max - request.sigma_h_min - ucs + (q - 1) * request.pore_pressure
+        ) / (1 + q)
+        collapse_pressure = max(collapse_pressure, 0.0)
 
         # Convert to mud weight
         critical_mud_weight = collapse_pressure / (0.052 * request.depth)
@@ -1129,7 +1120,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
                 Cb = request.bulk_compressibility
             else:
                 # Calculate bulk compressibility from elastic moduli
-                Cb = (1 - 2 * nu) / E
+                Cb = 3 * (1 - 2 * nu) / E
 
             # Pore compressibility (Hall correlation, assuming Cg = 3e-7 1/psi)
             # Simplified: Cf ≈ Cb (for first approximation)
@@ -1183,7 +1174,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
 
         **Formulas:**
         Bulk compressibility from elasticity:
-        Cb = (1 - 2ν) / E
+        Cb = 3(1 - 2ν) / E
 
         Pore compressibility (Hall 1953):
         Cf = (Cb - Cg) / φ
@@ -1222,7 +1213,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         if request.bulk_compressibility is None:
             if request.youngs_modulus is not None and request.poisson_ratio is not None:
                 # Calculate from elastic moduli
-                bulk_comp = (1 - 2 * request.poisson_ratio) / request.youngs_modulus
+                bulk_comp = 3 * (1 - 2 * request.poisson_ratio) / request.youngs_modulus
             else:
                 raise ValueError(
                     "Must provide either bulk_compressibility or (youngs_modulus and poisson_ratio)"
@@ -1369,13 +1360,13 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         PKN (Perkins-Kern-Nordgren):
         - Assumes height << length
         - Elliptical vertical cross-section
-        - w_avg = 2.5 × Pnet × h × (1-ν²)/E
+        - w_max = 2 × Pnet × h × (1-ν²)/E, w_avg = (π/4) × w_max
         - Best for: contained height, long fractures
 
         KGD (Khristianovic-Geertsma-de Klerk):
         - Assumes height >> length
         - Rectangular vertical cross-section
-        - w_avg = 3.5 × Pnet × xf × (1-ν²)/E
+        - w_max = 4 × Pnet × xf × (1-ν²)/E, w_avg = (π/4) × w_max
         - Best for: uncontained height, short fractures
 
         **Typical Values:**
@@ -1407,17 +1398,14 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         E_prime = request.youngs_modulus / (1 - request.poisson_ratio**2)
 
         if request.model == "PKN":
-            # PKN model: w_avg = C × Pnet × h / E'
-            # where C = 2.5 (PKN constant)
-            avg_width_ft = 2.5 * request.net_pressure * request.fracture_height / E_prime
-            # Maximum width ≈ 2 × average width
-            max_width_ft = 2.0 * avg_width_ft
+            # PKN: crack across the height, w_max = 2 × Pnet × h / E'
+            max_width_ft = 2.0 * request.net_pressure * request.fracture_height / E_prime
         else:  # KGD
-            # KGD model: w_avg = C × Pnet × xf / E'
-            # where C = 3.5 (KGD constant)
-            avg_width_ft = 3.5 * request.net_pressure * request.fracture_half_length / E_prime
-            # Maximum width ≈ 1.6 × average width
-            max_width_ft = 1.6 * avg_width_ft
+            # KGD: crack along the length, w_max = 4 × Pnet × xf / E'
+            max_width_ft = 4.0 * request.net_pressure * request.fracture_half_length / E_prime
+
+        # Average over the elliptical opening is pi/4 of the maximum
+        avg_width_ft = np.pi / 4 * max_width_ft
 
         # Convert to inches
         avg_width = avg_width_ft * 12
@@ -1543,7 +1531,8 @@ def register_geomech_tools(mcp: MCPServer) -> None:
             if sigma_v_eff > 0 and sigma_h_min_eff > 0:
                 ratio_nf = sigma_v_eff / sigma_h_min_eff
                 ratio_rf = sigma_h_max_eff / sigma_v_eff
-                within_polygon = (ratio_nf <= q) and (ratio_rf <= q)
+                ratio_ss = sigma_h_max_eff / sigma_h_min_eff
+                within_polygon = bool(ratio_nf <= q and ratio_rf <= q and ratio_ss <= q)
             else:
                 within_polygon = True  # Cannot check with negative effective stress
 
@@ -1555,6 +1544,9 @@ def register_geomech_tools(mcp: MCPServer) -> None:
                 ),
                 "sigma_H_max_over_sigma_v": (
                     float(sigma_h_max_eff / sigma_v_eff) if sigma_v_eff > 0 else None
+                ),
+                "sigma_H_max_over_sigma_h_min": (
+                    float(sigma_h_max_eff / sigma_h_min_eff) if sigma_h_min_eff > 0 else None
                 ),
             }
 
@@ -1679,9 +1671,11 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         - **sigma_1** (float, required): Maximum principal stress (psi)
         - **sigma_3** (float, required): Minimum principal stress (psi)
         - **pore_pressure** (float, required): Pore pressure at fault (psi)
-        - **fault_strike** (float, required): Fault strike azimuth (degrees)
         - **fault_dip** (float, required): Fault dip angle (degrees from horizontal)
-        - **sigma_1_azimuth** (float, optional): σ1 azimuth from North (degrees)
+
+        **Assumption:** two-dimensional analysis with σ1 vertical (normal faulting
+        stress state) and the fault striking parallel to σ2, so that fault_dip is the
+        angle between the fault normal and σ1.
         - **friction_coefficient** (float, optional): Fault friction coefficient (0.6 typical)
         - **cohesion** (float, optional): Fault cohesion (psi) - usually 0 for reactivation
 
@@ -1707,15 +1701,10 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         sigma_1_eff = request.sigma_1 - request.pore_pressure
         sigma_3_eff = request.sigma_3 - request.pore_pressure
 
-        # Calculate normal and shear stress on fault plane (2D approximation)
-        # Assuming fault strike perpendicular to σ1 direction for simplicity
-        # θ = angle between fault normal and σ1
-
-        # For a fault with dip δ in the σ1-σ3 plane:
+        # Normal and shear stress on the fault plane, in the σ1-σ3 plane:
         # σn = (σ1 + σ3)/2 + (σ1 - σ3)/2 × cos(2θ)
         # τ = (σ1 - σ3)/2 × sin(2θ)
-
-        # Effective angle (simplified: dip angle used directly)
+        # θ is the angle between the fault normal and σ1; with σ1 vertical it is the dip
         theta = dip_rad
 
         sigma_n = (sigma_1_eff + sigma_3_eff) / 2 + (sigma_1_eff - sigma_3_eff) / 2 * np.cos(
@@ -1840,13 +1829,10 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         # Hoop stress around wellbore (Kirsch solution)
         # At θ = 0° (parallel to σH_max projection): σθ = 3σyy - σxx - ΔP
         # At θ = 90° (perpendicular to σH_max projection): σθ = 3σxx - σyy - ΔP
-        delta_p = mud_pressure - request.pore_pressure
-
-        sigma_theta_0 = 3 * sigma_yy - sigma_xx - delta_p - request.pore_pressure
-        sigma_theta_90 = 3 * sigma_xx - sigma_yy - delta_p - request.pore_pressure
-
-        max_hoop = max(sigma_theta_0, sigma_theta_90)
-        min_hoop = min(sigma_theta_0, sigma_theta_90)
+        # σθ = σxx + σyy - 2(σxx - σyy)cos2θ - 4τxy sin2θ - Pmud, at its extremes
+        hoop_swing = 2 * np.sqrt((sigma_xx - sigma_yy) ** 2 + 4 * tau_xy**2)
+        max_hoop = sigma_xx + sigma_yy + hoop_swing - mud_pressure
+        min_hoop = sigma_xx + sigma_yy - hoop_swing - mud_pressure
 
         # Radial stress at wellbore wall
         sigma_r = mud_pressure
@@ -1915,7 +1901,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
             - request.sigma_h_max
             + request.tensile_strength
             - request.pore_pressure
-            - request.thermal_stress
+            + request.thermal_stress
         )
 
         # Breakdown pressure (same for impermeable, slightly different for permeable)
@@ -1927,19 +1913,17 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         # Re-opening pressure (for existing fracture, T0 = 0)
         reopening = 3 * request.sigma_h_min - request.sigma_h_max - request.pore_pressure
 
-        # Convert to equivalent mud weight gradient (assuming 10000 ft depth)
-        # This is illustrative - actual gradient depends on depth
-        est_depth = request.pore_pressure / 0.465  # Estimate depth from PP
-        frac_gradient = fracture_init / est_depth if est_depth > 0 else 0
-        frac_emw = frac_gradient / 0.052
+        # Gradient and equivalent mud weight need the depth
+        frac_gradient = fracture_init / request.depth if request.depth else None
+        frac_emw = frac_gradient / 0.052 if request.depth else None
 
         return {
             "fracture_initiation_pressure": float(fracture_init),
             "breakdown_pressure": float(breakdown),
             "propagation_pressure": float(propagation),
             "reopening_pressure": float(reopening),
-            "fracture_gradient": float(frac_gradient),
-            "equivalent_mud_weight": float(frac_emw),
+            "fracture_gradient": frac_gradient,
+            "equivalent_mud_weight": frac_emw,
             "stress_anisotropy": float(request.sigma_h_max - request.sigma_h_min),
             "units": "psi (pressure), psi/ft (gradient), ppg (EMW)",
             "inputs": request.model_dump(),
@@ -2034,11 +2018,10 @@ def register_geomech_tools(mcp: MCPServer) -> None:
             # where σm,2 = (σ1 + σ3) / 2
 
             tau_oct = (
-                np.sqrt(2)
-                / 3
-                * np.sqrt(
+                np.sqrt(
                     (sigma_1 - sigma_2) ** 2 + (sigma_2 - sigma_3) ** 2 + (sigma_1 - sigma_3) ** 2
                 )
+                / 3
             )
             sigma_m2 = (sigma_1 + sigma_3) / 2
 
@@ -2060,9 +2043,10 @@ def register_geomech_tools(mcp: MCPServer) -> None:
 
         # Modified Lade
         if "modified_lade" in request.criteria:
-            # Simplified Modified Lade
-            I1 = sigma_1 + sigma_2 + sigma_3
-            I3 = sigma_1 * sigma_2 * sigma_3 if sigma_3 > 0 else 1e-6
+            # Ewy (1999): invariants of the stresses shifted by S = c / tan(phi)
+            shift = C / tan_phi
+            I1 = sigma_1 + sigma_2 + sigma_3 + 3 * shift
+            I3 = (sigma_1 + shift) * (sigma_2 + shift) * (sigma_3 + shift)
 
             # Lade parameter
             eta = 4 * tan_phi**2 * (9 - 7 * sin_phi) / (1 - sin_phi)
@@ -2230,7 +2214,11 @@ def register_geomech_tools(mcp: MCPServer) -> None:
 
         **Returns:**
         Dictionary with:
-        - **breakdown_pressure** (float): Pressure to break formation (psi)
+        - **breakdown_pressure** (float): Pressure to break formation (psi), the
+          impermeable (Hubbert-Willis) value
+        - **breakdown_impermeable** (float): Same value, no fluid penetration (psi)
+        - **breakdown_permeable** (float): Haimson-Fairhurst lower bound with fluid
+          penetration (psi)
         - **instantaneous_shut_in** (float): ISIP estimate (psi)
         - **closure_pressure** (float): Fracture closure pressure (psi)
         - **net_pressure** (float): Typical net treating pressure (psi)
@@ -2240,9 +2228,9 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         Pbd = 3σh - σH + T0 - Pp
 
         Permeable rock (Haimson-Fairhurst):
-        Pbd = (3σh - σH + T0 - ηPp) / (1 - η)
+        Pbd = (3σh - σH + T0 - ηPp) / (2 - η)
 
-        Where η = poroelastic constant = α(1-2ν)/(1-ν)
+        Where η = poroelastic constant = α(1-2ν)/(1-ν), between 0 and 1
         """
         # Impermeable case (η = 0)
         breakdown_imperm = (
@@ -2252,21 +2240,17 @@ def register_geomech_tools(mcp: MCPServer) -> None:
             - request.pore_pressure
         )
 
-        # Permeable case
+        # Permeable case (Haimson-Fairhurst), with η = α(1-2ν)/(1-ν) between 0 and 1
         eta = request.poroelastic_constant
-        if eta < 1.0:
-            numerator = (
-                3 * request.sigma_h_min
-                - request.sigma_h_max
-                + request.tensile_strength
-                - eta * request.pore_pressure
-            )
-            breakdown_perm = numerator / (1 - eta)
-        else:
-            breakdown_perm = breakdown_imperm
+        breakdown_perm = (
+            3 * request.sigma_h_min
+            - request.sigma_h_max
+            + request.tensile_strength
+            - eta * request.pore_pressure
+        ) / (2 - eta)
 
-        # Use average as best estimate (reality is between extremes)
-        breakdown = (breakdown_imperm + breakdown_perm) / 2
+        # Headline value is the impermeable case; the permeable case is the lower bound
+        breakdown = breakdown_imperm
 
         # Instantaneous Shut-In Pressure (ISIP) ≈ σh_min
         isip = request.sigma_h_min

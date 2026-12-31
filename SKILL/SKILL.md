@@ -472,7 +472,7 @@ Read **references/tools-reference.md** for complete parameter details. Key tools
 | `geomech_hydraulic_fracture_width` | net_pressure, fracture_height, fracture_half_length, youngs_modulus, poisson_ratio | model="PKN"/"KGD" |
 | `geomech_ucs_from_logs` | (one of: sonic_dt, porosity, youngs_modulus) | lithology="sandstone"/"shale"/"carbonate"/"general", correlation="mcnally"/"horsrud"/"chang"/"lal"/"vernik" |
 | `geomech_shear_failure_criteria` | sigma_1, sigma_2, sigma_3, ucs, cohesion, friction_angle | criteria=["mohr_coulomb","drucker_prager","mogi_coulomb","modified_lade","modified_wiebols"] |
-| `geomech_dynamic_to_static_moduli` | dynamic_youngs or dynamic_poisson | correlation="eissa_kazi"/"plona_cook"/"linear", lithology="sandstone"/"shale"/"carbonate" |
+| `geomech_dynamic_to_static_moduli` | dynamic_youngs or dynamic_poisson | correlation (defaults by lithology) "eissa_kazi"/"plona_cook"/"linear", lithology="sandstone"/"shale"/"carbonate" |
 
 ### 11. Utility Tools
 

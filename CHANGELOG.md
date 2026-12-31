@@ -221,6 +221,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ipr_curve` and `operating_point` labelled gas rates MMscf/d; the values are Mscf/d
 - `geomech_ucs_from_logs` returned MPa as psi for the McNally correlation and an incorrect value for Horsrud
 - `geomech_thermal_stress` had the sign reversed; cooling now gives a negative stress change
+- Geomechanics formula corrections:
+  - `geomech_breakout_width` never predicted a breakout (failure check had the wrong sign); the width now comes from the Kirsch hoop stress, and the critical mud weight is solved at the most compressed point of the wall
+  - `geomech_critical_mud_weight_collapse` used the tensile location and the wrong sign on rock strength; stronger rock now needs a lower mud weight
+  - `geomech_breakdown_pressure` permeable (Haimson-Fairhurst) case corrected; `breakdown_pressure` is now the impermeable value, not an average
+  - `geomech_deviated_well_stress` hoop stress extremes now include the shear term
+  - `geomech_shear_failure_criteria` Mogi-Coulomb (extra factor of sqrt 2) and Modified Lade (missing cohesion shift) corrected
+  - `geomech_tensile_failure` applied thermal stress with the wrong sign; gradient and mud weight now need the new optional `depth` and are null without it
+  - `geomech_pore_compressibility` and `geomech_reservoir_compaction` bulk compressibility from E and v was missing a factor of 3
+  - `geomech_fracture_gradient` Matthews-Kelly method now uses the effective overburden
+  - `geomech_hydraulic_fracture_width` PKN and KGD constants corrected
+  - `geomech_stress_polygon` failed when actual stresses were supplied, and now checks the strike-slip limit
+  - `geomech_rock_strength_mohr_coulomb` shear strength now uses the normal stress on the failure plane
+  - `geomech_horizontal_stress` regime label now follows the stresses returned
+  - `geomech_fault_stability` no longer takes `fault_strike` and `sigma_1_azimuth`, which it never used; it is documented as a two-dimensional analysis with sigma 1 vertical
+  - `geomech_dynamic_to_static_moduli` `correlation` now defaults to the one for the lithology
 - All scripts in `examples/` run again: updated to the `mcp.Client` API, current result field names and valid inputs
 
 ### Changed

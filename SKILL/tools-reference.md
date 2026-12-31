@@ -470,7 +470,7 @@ Convert dynamic elastic moduli (from logs) to static moduli (from core tests).
 |-----------|------|---------|------------|-------------|
 | `dynamic_youngs` | float | None | gt=0 | Dynamic Young |
 | `dynamic_poisson` | float | None | gt=0, lt=0.5 | Dynamic Poisson |
-| `correlation` | Literal['eissa_kazi', 'plona_cook', 'linear'] | 'eissa_kazi' |  | Correlation method |
+| `correlation` | Literal['eissa_kazi', 'plona_cook', 'linear'] | None |  | Correlation method. Defaults to the one for the lithology |
 | `lithology` | Literal['sandstone', 'shale', 'carbonate'] | 'sandstone' |  | Rock lithology |
 
 ### `geomech_breakout_width`
@@ -606,9 +606,7 @@ Analyze fault stability using Coulomb failure stress (CFS) criterion.
 | `sigma_1` | float | **required** | gt=0 | Maximum principal stress (psi) |
 | `sigma_3` | float | **required** | gt=0 | Minimum principal stress (psi) |
 | `pore_pressure` | float | **required** | gt=0 | Pore pressure (psi) |
-| `fault_strike` | float | **required** | ge=0, le=360 | Fault strike azimuth (degrees) |
 | `fault_dip` | float | **required** | gt=0, le=90 | Fault dip angle (degrees from horizontal) |
-| `sigma_1_azimuth` | float | 0.0 | ge=0, le=360 | σ1 azimuth (degrees from North) |
 | `friction_coefficient` | float | 0.6 | gt=0, lt=1.5 | Fault friction coefficient |
 | `cohesion` | float | 0.0 | ge=0 | Fault cohesion (psi) - typically 0 for reactivation |
 
@@ -637,6 +635,7 @@ Predict tensile failure and fracture initiation at wellbore wall.
 | `pore_pressure` | float | **required** | gt=0 | Formation pore pressure (psi) |
 | `tensile_strength` | float | 0.0 | ge=0 | Rock tensile strength (psi) - often ~UCS/10 |
 | `thermal_stress` | float | 0.0 |  | Thermal stress contribution (psi) - negative for cooling |
+| `depth` | float | None | gt=0 | True vertical depth (ft), for the gradient and mud weight |
 
 ### `geomech_shear_failure_criteria`
 Evaluate multiple shear failure criteria for rock strength comparison.
@@ -673,7 +672,7 @@ Calculate formation breakdown pressure for hydraulic fracturing.
 | `sigma_h_min` | float | **required** | gt=0 | Minimum horizontal stress (psi) |
 | `pore_pressure` | float | **required** | gt=0 | Formation pore pressure (psi) |
 | `tensile_strength` | float | 0.0 | ge=0 | Rock tensile strength (psi) |
-| `poroelastic_constant` | float | 0.0 | ge=0, le=1.0 | Poroelastic constant η = α(1-2ν)/(1-ν), typically 0-0.5 |
+| `poroelastic_constant` | float | 0.0 | ge=0, le=1.0 | Poroelastic constant η = α(1-2ν)/(1-ν), between 0 and 1 |
 
 ### `geomech_stress_path`
 Calculate stress changes during reservoir depletion or injection.

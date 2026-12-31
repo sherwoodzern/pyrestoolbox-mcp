@@ -147,8 +147,8 @@ async def test_horizontal_stress_normal(mcp_client):
 
 
 @pytest.mark.anyio
-async def test_horizontal_stress_strike_slip(mcp_client):
-    """Test horizontal stress in strike-slip regime."""
+async def test_horizontal_stress_tectonic_factor(mcp_client):
+    """The tectonic factor places sigma_H between sigma_h and the vertical stress."""
     result = await mcp_client.call_tool(
         "geomech_horizontal_stress",
         {
@@ -162,7 +162,11 @@ async def test_horizontal_stress_strike_slip(mcp_client):
         },
     )
     result = result.structured_content
-    assert result["stress_regime"] == "strike-slip"
+    assert result["sigma_h_max"] == pytest.approx(
+        result["sigma_h_min"] + 0.5 * (10400.0 - result["sigma_h_min"])
+    )
+    assert result["sigma_h_max"] <= 10400.0
+    assert result["stress_regime"] == "normal"
 
 
 @pytest.mark.anyio
@@ -497,8 +501,7 @@ async def test_fault_stability_slip_tendency(mcp_client):
     data = await call(
         mcp_client,
         "geomech_fault_stability",
-        {"sigma_1": 10000.0, "sigma_3": 6000.0, "pore_pressure": 4500.0,
-         "fault_strike": 45.0, "fault_dip": 60.0},
+        {"sigma_1": 10000.0, "sigma_3": 6000.0, "pore_pressure": 4500.0, "fault_dip": 60.0},
     )
     effective_normal = data["normal_stress_on_fault"] - 4500.0
     assert data["slip_tendency"] == pytest.approx(data["shear_stress_on_fault"] / effective_normal)
@@ -516,6 +519,13 @@ async def test_deviated_well_stress(mcp_client):
     inclined = await call(mcp_client, "geomech_deviated_well_stress", {**well, "well_inclination": 30.0})
 
     assert vertical["transformed_stresses"]["sigma_zz"] == pytest.approx(10000.0)
+    # A vertical well sees 3*sH - sh - Pmud and 3*sh - sH - Pmud whatever its azimuth
+    assert vertical["wellbore_wall_stresses"]["max_hoop_stress"] == pytest.approx(
+        3 * 8000.0 - 7000.0 - 5200.0
+    )
+    assert vertical["wellbore_wall_stresses"]["min_hoop_stress"] == pytest.approx(
+        3 * 7000.0 - 8000.0 - 5200.0
+    )
     assert vertical["mud_pressure"] == pytest.approx(0.052 * 10.0 * 10000.0)
     rotated = inclined["transformed_stresses"]
     assert rotated["sigma_xx"] + rotated["sigma_yy"] + rotated["sigma_zz"] == pytest.approx(25000.0)
@@ -529,6 +539,20 @@ async def test_tensile_failure_kirsch_initiation(mcp_client):
     assert data["reopening_pressure"] == pytest.approx(3 * 7000.0 - 8000.0 - 4500.0)
     assert data["propagation_pressure"] == pytest.approx(7000.0)
     assert data["stress_anisotropy"] == pytest.approx(1000.0)
+    assert data["fracture_gradient"] is None
+
+    cooled = await call(
+        mcp_client,
+        "geomech_tensile_failure",
+        {**STRESSES, "tensile_strength": 500.0, "thermal_stress": -800.0, "depth": 10000.0},
+    )
+    assert cooled["fracture_initiation_pressure"] == pytest.approx(
+        data["fracture_initiation_pressure"] - 800.0
+    )
+    assert cooled["fracture_gradient"] == pytest.approx(
+        cooled["fracture_initiation_pressure"] / 10000.0
+    )
+    assert cooled["equivalent_mud_weight"] == pytest.approx(cooled["fracture_gradient"] / 0.052)
 
 
 @pytest.mark.anyio
@@ -569,7 +593,17 @@ async def test_breakdown_pressure(mcp_client):
     """Impermeable breakdown is the Kirsch value, and closure is the minimum horizontal stress."""
     data = await call(mcp_client, "geomech_breakdown_pressure", STRESSES)
     assert data["breakdown_impermeable"] == pytest.approx(3 * 7000.0 - 8000.0 - 4500.0)
+    assert data["breakdown_pressure"] == pytest.approx(data["breakdown_impermeable"])
+    assert data["breakdown_permeable"] == pytest.approx((3 * 7000.0 - 8000.0) / 2)
     assert data["closure_pressure"] == pytest.approx(7000.0)
+
+    penetrating = await call(
+        mcp_client, "geomech_breakdown_pressure", {**STRESSES, "poroelastic_constant": 0.5}
+    )
+    assert penetrating["breakdown_permeable"] == pytest.approx(
+        (3 * 7000.0 - 8000.0 - 0.5 * 4500.0) / 1.5
+    )
+    assert penetrating["breakdown_permeable"] < penetrating["breakdown_impermeable"]
 
 
 @pytest.mark.anyio
@@ -655,3 +689,158 @@ async def test_critical_drawdown(mcp_client):
     assert strong["critical_drawdown"] > 0.0
     assert strong["safe_drawdown_80pct"] == pytest.approx(0.8 * strong["critical_drawdown"])
     assert strong["critical_flowing_bhp"] == pytest.approx(4500.0 - strong["critical_drawdown"])
+
+
+WELLBORE = {**STRESSES, "friction_angle": 30.0, "wellbore_azimuth": 0.0}
+Q = 3.0  # (1 + sin 30) / (1 - sin 30)
+
+
+@pytest.mark.anyio
+async def test_breakout_width_follows_kirsch(mcp_client):
+    """Weak rock breaks out, and the hoop stress at the breakout edge equals the rock strength."""
+
+    async def breakout(ucs, mud_weight=10.0):
+        return await call(
+            mcp_client, "geomech_breakout_width", {**WELLBORE, "ucs": ucs, "mud_weight": mud_weight}
+        )
+
+    assert (await breakout(20000.0))["failure_status"] == "stable"
+    assert (await breakout(100.0))["breakout_width"] == pytest.approx(180.0)
+
+    partial = await breakout(5000.0)
+    mud_pressure = 0.052 * 10.0 * 4500.0 / 0.465
+    strength = 5000.0 + Q * (mud_pressure - 4500.0)
+    edge = math.radians(90.0 - partial["breakout_width"] / 2)
+    hoop_at_edge = 8000.0 + 7000.0 - 2 * 1000.0 * math.cos(2 * edge) - mud_pressure - 4500.0
+    assert 0.0 < partial["breakout_width"] < 180.0
+    assert hoop_at_edge == pytest.approx(strength)
+
+    just_enough = await breakout(5000.0, partial["critical_mud_weight"] + 0.01)
+    just_short = await breakout(5000.0, partial["critical_mud_weight"] - 0.01)
+    assert just_enough["failure_status"] == "stable"
+    assert just_short["breakout_width"] > 0.0
+
+
+@pytest.mark.anyio
+async def test_collapse_mud_weight_falls_with_rock_strength(mcp_client):
+    """At the collapse pressure the most compressed point of the wall is just at failure."""
+
+    async def collapse(cohesion):
+        return await call(
+            mcp_client,
+            "geomech_critical_mud_weight_collapse",
+            {**WELLBORE, "cohesion": cohesion, "depth": 10000.0},
+        )
+
+    weak, strong = await collapse(500.0), await collapse(3000.0)
+    assert strong["critical_mud_weight"] < weak["critical_mud_weight"]
+
+    ucs = 2 * 500.0 * math.cos(math.radians(30.0)) / 0.5
+    pressure = weak["collapse_pressure"]
+    assert 3 * 8000.0 - 7000.0 - pressure - 4500.0 == pytest.approx(ucs + Q * (pressure - 4500.0))
+    assert weak["critical_mud_weight"] == pytest.approx(pressure / (0.052 * 10000.0))
+
+
+@pytest.mark.anyio
+async def test_true_triaxial_criteria_agree_with_mohr_coulomb_in_triaxial_compression(mcp_client):
+    """With sigma_2 = sigma_3, Mogi-Coulomb and Modified Lade fail exactly where Mohr-Coulomb does."""
+    ucs = 5000.0
+    data = await call(
+        mcp_client,
+        "geomech_shear_failure_criteria",
+        {"sigma_1": ucs + Q * 2000.0, "sigma_2": 2000.0, "sigma_3": 2000.0, "ucs": ucs,
+         "cohesion": ucs / (2 * 3**0.5), "friction_angle": 30.0,
+         "criteria": ["mohr_coulomb", "mogi_coulomb", "modified_lade"]},
+    )
+    for criterion in ("mohr_coulomb", "mogi_coulomb", "modified_lade"):
+        assert data["criteria_results"][criterion]["strength_ratio"] == pytest.approx(1.0)
+
+
+@pytest.mark.anyio
+async def test_bulk_compressibility_from_elastic_moduli(mcp_client):
+    """Bulk compressibility is 1/K = 3(1 - 2v)/E."""
+    data = await call(
+        mcp_client,
+        "geomech_pore_compressibility",
+        {"porosity": 0.2, "youngs_modulus": 2e6, "poisson_ratio": 0.25,
+         "grain_compressibility": 3e-7},
+    )
+    assert data["bulk_compressibility"] == pytest.approx(3 * 0.5 / 2e6)
+    assert data["pore_compressibility"] == pytest.approx((3 * 0.5 / 2e6 - 3e-7) / 0.2)
+
+
+@pytest.mark.anyio
+async def test_matthews_kelly_fracture_pressure(mcp_client):
+    """Fracture pressure is Ki times the effective overburden plus pore pressure."""
+    data = await call(
+        mcp_client,
+        "geomech_fracture_gradient",
+        {"depth": 10000.0, "pore_pressure": 4650.0, "vertical_stress": 10000.0,
+         "method": "matthews_kelly", "poisson_ratio": 0.25},
+    )
+    assert data["fracture_pressure"] == pytest.approx(0.75 * (10000.0 - 4650.0) + 4650.0)
+    assert 4650.0 < data["fracture_pressure"] < 10000.0
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("model, length_ft, constant", [("PKN", 100.0, 2.0), ("KGD", 500.0, 4.0)])
+async def test_fracture_width_of_pressurised_crack(mcp_client, model, length_ft, constant):
+    """Maximum width is constant * Pnet * length / E', and the average is pi/4 of it."""
+    data = await call(
+        mcp_client,
+        "geomech_hydraulic_fracture_width",
+        {"net_pressure": 500.0, "fracture_height": 100.0, "fracture_half_length": 500.0,
+         "youngs_modulus": 3e6, "poisson_ratio": 0.25, "model": model},
+    )
+    plane_strain_modulus = 3e6 / (1 - 0.25**2)
+    assert data["max_width"] == pytest.approx(constant * 500.0 * length_ft / plane_strain_modulus * 12)
+    assert data["avg_width"] == pytest.approx(math.pi / 4 * data["max_width"])
+
+
+@pytest.mark.anyio
+async def test_stress_polygon_checks_actual_state(mcp_client):
+    """A strike-slip state is outside the polygon when sigma_H/sigma_h exceeds the limit."""
+
+    async def state(sigma_h_max):
+        data = await call(
+            mcp_client,
+            "geomech_stress_polygon",
+            {"vertical_stress": 10000.0, "pore_pressure": 4500.0,
+             "sigma_h_min": 6500.0, "sigma_h_max": sigma_h_max},
+        )
+        return data["actual_stress_state"]
+
+    mild, extreme = await state(10500.0), await state(19500.0)
+    assert mild["regime"] == extreme["regime"] == "strike_slip"
+    assert mild["within_frictional_limits"] is True
+    assert extreme["within_frictional_limits"] is False
+    assert extreme["sigma_H_max_over_sigma_h_min"] == pytest.approx(15000.0 / 2000.0)
+
+
+@pytest.mark.anyio
+async def test_mohr_coulomb_shear_strength_on_failure_plane(mcp_client):
+    """Shear strength is the shear stress on the failure plane, (s1 - s3)/2 * cos(phi)."""
+    data = await call(
+        mcp_client,
+        "geomech_rock_strength_mohr_coulomb",
+        {"cohesion": 1000.0, "friction_angle": 30.0, "effective_stress_min": 2000.0},
+    )
+    radius = (data["max_principal_stress"] - 2000.0) / 2
+    assert data["shear_strength"] == pytest.approx(radius * math.cos(math.radians(30.0)))
+
+
+@pytest.mark.anyio
+async def test_dynamic_to_static_correlation_follows_lithology(mcp_client):
+    """The lithology picks the correlation unless one is named."""
+
+    async def convert(**choice):
+        return await call(
+            mcp_client, "geomech_dynamic_to_static_moduli", {"dynamic_youngs": 5e6, **choice}
+        )
+
+    carbonate = await convert(lithology="carbonate")
+    assert carbonate["correlation_used"] == "plona_cook"
+    assert carbonate["static_youngs"] == pytest.approx(0.70 * 5e6)
+    assert (await convert(lithology="shale"))["correlation_used"] == "linear"
+    named = await convert(lithology="carbonate", correlation="eissa_kazi")
+    assert named["static_youngs"] == pytest.approx(0.541 * 5e6)
