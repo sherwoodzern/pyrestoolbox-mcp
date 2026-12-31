@@ -98,6 +98,22 @@ async def test_compare_decline_fits(mcp_client):
         assert hyperbolic[key] == pytest.approx(single.structured_content[key])
 
 
+async def test_holdback_decline_test(mcp_client):
+    """On exact exponential data the exponential model predicts the held-back points."""
+    time = list(range(12))
+    rates = [1000.0 * 2.718281828459045 ** (-0.1 * t) for t in time]
+    result = await mcp_client.call_tool(
+        "holdback_decline_test", {"request": {"time": time, "rates": rates}}
+    )
+    data = result.structured_content
+    assert data["fit_points"] == 9
+    assert data["holdback"]["time"] == [9, 10, 11]
+    assert data["lowest_error"] == "exponential"
+    exponential = data["models"][0]
+    assert exponential["predicted"] == pytest.approx(rates[9:])
+    assert exponential["mean_abs_pct_error"] == pytest.approx(0.0, abs=1e-6)
+
+
 async def test_decline_forecast_volume_per_step(mcp_client):
     """Per-step volumes add up to the cumulative."""
     result = await mcp_client.call_tool(
