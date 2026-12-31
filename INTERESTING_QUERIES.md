@@ -17,7 +17,7 @@ A curated collection of interesting and practical queries you can ask Claude whe
 ```
 "Compare bubble point predictions from Standing, Valko-McCain, and Velarde for 35 API oil at 180F with GOR 800"
 
-"How do DAK, Hall-Yarborough, and WYW Z-factor methods compare at 3500 psia and 180F?"
+"How do DAK, Hall-Yarborough, and BUR Z-factor methods compare at 3500 psia and 180F?"
 
 "Compare Corey vs LET relative permeability curves with the same endpoints"
 ```

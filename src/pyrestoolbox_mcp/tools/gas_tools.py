@@ -55,7 +55,7 @@ def register_gas_tools(mcp: MCPServer) -> None:
         - **n2** (float, optional, default=0.0): N2 mole fraction (0-1).
           Typical: 0-0.10. Example: 0.01 for 1% N2.
         - **method** (str, optional, default="DAK"): Correlation method.
-          Options: "DAK", "HY", "WYW", "BUR". DAK recommended.
+          Options: "DAK", "HY", "BUR". DAK recommended.
 
         **Z-Factor Behavior:**
         - Low pressure: Z ≈ 1.0 (ideal gas behavior)
@@ -68,8 +68,6 @@ def register_gas_tools(mcp: MCPServer) -> None:
           widely validated. Use for: All applications, high accuracy requirements.
         - **HY** (Hall & Yarborough 1973): Classic method, fast. Use for: Quick estimates,
           compatibility with older methods.
-        - **WYW** (Wang, Ye & Wu 2021): Newer correlation. Use for: Comparison studies,
-          modern applications.
         - **BUR** (Burrows 1981): Alternative method. Use for: Specific regional correlations.
 
         **Non-Hydrocarbon Effects:**
@@ -247,7 +245,7 @@ def register_gas_tools(mcp: MCPServer) -> None:
         - **n2** (float, optional, default=0.0): N2 mole fraction (0-1).
           Typical: 0-0.10. Example: 0.01.
         - **zmethod** (str, optional, default="DAK"): Z-factor method for Bg calculation.
-          Options: "DAK", "HY", "WYW", "BUR". DAK recommended.
+          Options: "DAK", "HY", "BUR". DAK recommended.
 
         **Bg Behavior:**
         - Bg decreases with increasing pressure (gas compresses)
@@ -345,7 +343,7 @@ def register_gas_tools(mcp: MCPServer) -> None:
         - **n2** (float, optional, default=0.0): N2 mole fraction (0-1).
           Typical: 0-0.10. Example: 0.01.
         - **zmethod** (str, optional, default="DAK"): Z-factor method for viscosity calculation.
-          Options: "DAK", "HY", "WYW", "BUR". DAK recommended.
+          Options: "DAK", "HY", "BUR". DAK recommended.
 
         **Viscosity Behavior:**
         - Increases with pressure (gas molecules closer together)
@@ -438,7 +436,7 @@ def register_gas_tools(mcp: MCPServer) -> None:
         - **n2** (float, optional, default=0.0): N2 mole fraction (0-1).
           Typical: 0-0.10. Example: 0.01.
         - **zmethod** (str, optional, default="DAK"): Z-factor method for density calculation.
-          Options: "DAK", "HY", "WYW", "BUR". DAK recommended.
+          Options: "DAK", "HY", "BUR". DAK recommended.
 
         **Density Formula:**
         ρg = (P × MW) / (Z × R × T)
@@ -538,7 +536,7 @@ def register_gas_tools(mcp: MCPServer) -> None:
         - **n2** (float, optional, default=0.0): N2 mole fraction (0-1).
           Typical: 0-0.10. Example: 0.01.
         - **zmethod** (str, optional, default="DAK"): Z-factor method for compressibility.
-          Options: "DAK", "HY", "WYW", "BUR". DAK recommended.
+          Options: "DAK", "HY", "BUR". DAK recommended.
 
         **Compressibility Behavior:**
         - Decreases with increasing pressure (gas becomes less compressible)
@@ -635,7 +633,7 @@ def register_gas_tools(mcp: MCPServer) -> None:
         - **n2** (float, optional, default=0.0): N2 mole fraction (0-1).
           Typical: 0-0.10. Example: 0.0.
         - **zmethod** (str, optional, default="DAK"): Z-factor method for integration.
-          Options: "DAK", "HY", "WYW", "BUR". DAK recommended.
+          Options: "DAK", "HY", "BUR". DAK recommended.
 
         **Pseudopressure Formula:**
         m(p) = 2∫(p/(μZ))dp from p1 to p2
@@ -743,7 +741,7 @@ def register_gas_tools(mcp: MCPServer) -> None:
         - **n2** (float, optional, default=0.0): N2 mole fraction (0-1).
           Typical: 0-0.10. Example: 0.0.
         - **zmethod** (str, optional, default="DAK"): Z-factor method for calculation.
-          Options: "DAK", "HY", "WYW", "BUR". DAK recommended.
+          Options: "DAK", "HY", "BUR". DAK recommended.
 
         **P/Z Method Applications:**
         - **Volumetric Gas Reserves:** P/Z vs Gp plot gives GIIP (Gas Initially In Place)
@@ -838,7 +836,7 @@ def register_gas_tools(mcp: MCPServer) -> None:
         - **p** (float, required): Pressure in psia at measurement depth. Must be > 0.
           Example: 3500.0.
         - **method** (str, optional, default="DAK"): Z-factor method for calculation.
-          Options: "DAK", "HY", "WYW", "BUR". DAK recommended.
+          Options: "DAK", "HY", "BUR". DAK recommended.
 
         **Gradient Principle:**
         Gas gradient = dP/dh = (ρg × g) / 144 = (P × MW) / (Z × R × T × 144)

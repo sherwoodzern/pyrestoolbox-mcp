@@ -42,7 +42,7 @@ def register_config_resources(mcp: MCPServer) -> None:
         """Get available calculation methods and correlations.
 
         Returns all supported correlation methods for PVT calculations including:
-        - Z-factor methods (DAK, HY, WYW, BUR)
+        - Z-factor methods (DAK, HY, BUR)
         - Critical properties methods (PMC, SUT, BUR)
         - Bubble point methods (STAN, VALMC, VELAR)
         - Solution GOR methods (VELAR, STAN, VALMC)

@@ -8,6 +8,8 @@ import asyncio
 from mcp import Client
 from pyrestoolbox_mcp import mcp
 
+from helpers import call_tool
+
 
 async def gas_properties_workflow():
     """Complete gas PVT properties analysis workflow."""
@@ -38,7 +40,7 @@ async def gas_properties_workflow():
         # Step 1: Calculate critical properties
         print("\nStep 1: Calculate Critical Properties")
         print("-" * 80)
-        tc_pc_result = await client.call_tool(
+        tc_pc_result = await call_tool(client, 
             "gas_critical_properties",
             {
                 "sg": sg,
@@ -48,8 +50,8 @@ async def gas_properties_workflow():
                 "method": "PMC",
             },
         )
-        tc = tc_pc_result["tc_degR"]
-        pc = tc_pc_result["pc_psia"]
+        tc = tc_pc_result["value"]["tc"]
+        pc = tc_pc_result["value"]["pc"]
         print(f"Critical Temperature: {tc:.2f} degR ({tc-459.67:.2f} degF)")
         print(f"Critical Pressure: {pc:.2f} psia")
         print(f"Method: {tc_pc_result['method']}")
@@ -57,7 +59,7 @@ async def gas_properties_workflow():
         # Step 2: Calculate Z-factors at multiple pressures
         print("\nStep 2: Calculate Z-Factors")
         print("-" * 80)
-        z_result = await client.call_tool(
+        z_result = await call_tool(client, 
             "gas_z_factor",
             {
                 "sg": sg,
@@ -74,7 +76,7 @@ async def gas_properties_workflow():
         # Step 3: Calculate gas viscosity
         print("\nStep 3: Calculate Gas Viscosity")
         print("-" * 80)
-        ug_result = await client.call_tool(
+        ug_result = await call_tool(client, 
             "gas_viscosity",
             {
                 "sg": sg,
@@ -91,7 +93,7 @@ async def gas_properties_workflow():
         # Step 4: Calculate gas density
         print("\nStep 4: Calculate Gas Density")
         print("-" * 80)
-        den_result = await client.call_tool(
+        den_result = await call_tool(client, 
             "gas_density",
             {
                 "sg": sg,
@@ -108,7 +110,7 @@ async def gas_properties_workflow():
         # Step 5: Calculate gas compressibility
         print("\nStep 5: Calculate Gas Compressibility")
         print("-" * 80)
-        cg_result = await client.call_tool(
+        cg_result = await call_tool(client, 
             "gas_compressibility",
             {
                 "sg": sg,
@@ -125,7 +127,7 @@ async def gas_properties_workflow():
         # Step 6: Calculate gas formation volume factor
         print("\nStep 6: Calculate Gas Formation Volume Factor")
         print("-" * 80)
-        bg_result = await client.call_tool(
+        bg_result = await call_tool(client, 
             "gas_formation_volume_factor",
             {
                 "sg": sg,
@@ -161,14 +163,14 @@ async def gas_properties_workflow():
         # Step 7: Compare different Z-factor methods
         print("\nStep 7: Compare Z-Factor Methods")
         print("-" * 80)
-        methods = ["DAK", "HY", "WYW"]
+        methods = ["DAK", "HY", "BUR"]
         p_test = 3000.0
 
         print(f"\nZ-Factor Comparison at {p_test:.0f} psia:")
         print(f"{'Method':>10} | {'Z-Factor':>10}")
         print("-" * 25)
         for method in methods:
-            z_comp = await client.call_tool(
+            z_comp = await call_tool(client, 
                 "gas_z_factor",
                 {
                     "sg": sg,

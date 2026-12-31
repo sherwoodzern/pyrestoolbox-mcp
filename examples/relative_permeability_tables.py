@@ -8,6 +8,8 @@ import asyncio
 from mcp import Client
 from pyrestoolbox_mcp import mcp
 
+from helpers import call_tool
+
 
 async def rel_perm_examples():
     """Generate relative permeability tables for different scenarios."""
@@ -22,7 +24,7 @@ async def rel_perm_examples():
         # Example 1: Water-Oil (SWOF) with Corey correlation
         print("\nExample 1: Water-Oil Relative Permeability (SWOF) - Corey")
         print("-" * 80)
-        swof_corey = await client.call_tool(
+        swof_corey = await call_tool(client, 
             "generate_rel_perm_table",
             {
                 "rows": 25,
@@ -49,7 +51,7 @@ async def rel_perm_examples():
         # Example 2: Gas-Oil (SGOF) with LET correlation
         print("\nExample 2: Gas-Oil Relative Permeability (SGOF) - LET")
         print("-" * 80)
-        sgof_let = await client.call_tool(
+        sgof_let = await call_tool(client, 
             "generate_rel_perm_table",
             {
                 "rows": 30,
@@ -79,7 +81,7 @@ async def rel_perm_examples():
         # Example 3: Three-phase (SGWFN) with Corey
         print("\nExample 3: Three-Phase Gas-Water (SGWFN) - Corey")
         print("-" * 80)
-        sgwfn = await client.call_tool(
+        sgwfn = await call_tool(client, 
             "generate_rel_perm_table",
             {
                 "rows": 25,
@@ -110,7 +112,7 @@ async def rel_perm_examples():
         print("-" * 45)
 
         # Generate both tables
-        corey_table = await client.call_tool(
+        corey_table = await call_tool(client, 
             "generate_rel_perm_table",
             {
                 "rows": 20,
@@ -125,7 +127,7 @@ async def rel_perm_examples():
             },
         )
 
-        let_table = await client.call_tool(
+        let_table = await call_tool(client, 
             "generate_rel_perm_table",
             {
                 "rows": 20,

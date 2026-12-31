@@ -277,7 +277,7 @@ Inputs: API=35°, T=180°F, Rs=800 scf/stb, SG_gas=0.75
 - Generate comprehensive black oil tables for simulators
 
 ### Gas PVT Analysis
-- Z-factor calculations (DAK, Hall-Yarborough, WYW, BUR/Peng-Robinson EOS)
+- Z-factor calculations (DAK, Hall-Yarborough, BUR/Peng-Robinson EOS)
 - **Hydrogen-capable** gas PVT via BUR method (SPE-229932-MS) - handles arbitrary mixtures including pure CO₂ and 30%+ H₂
 - Critical properties with contaminants (CO₂, H₂S, N₂, H₂)
 - Gas viscosity, density, compressibility, pseudopressure
@@ -420,7 +420,7 @@ Inputs: API=35°, T=180°F, Rs=800 scf/stb, SG_gas=0.75
 "Calculate the critical properties (Tc and Pc) for a gas with specific gravity 0.7
  containing 2% CO2, 1% H2S, and 3% N2"
 
-"Compare Z-factors using DAK, HY, and WYW methods for a gas at 3500 psia and 180°F"
+"Compare Z-factors using DAK, HY, and BUR methods for a gas at 3500 psia and 180°F"
 
 "Calculate gas pseudopressure from 1000 to 3500 psia for a gas with SG 0.7 at 180°F"
 ```
@@ -506,7 +506,7 @@ Inputs: API=35°, T=180°F, Rs=800 scf/stb, SG_gas=0.75
 ```
 "Compare Standing vs Valko-McCain vs Velarde bubble point correlations for the same oil"
 
-"Compare DAK vs HY vs WYW Z-factor methods and their impact on gas rate calculations"
+"Compare DAK vs HY vs BUR Z-factor methods and their impact on gas rate calculations"
 
 "Compare radial vs linear flow geometries for the same reservoir properties"
 ```
@@ -808,7 +808,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed instructions. Quick overview
 **Z-Factor**
 - **DAK** - Dranchuk & Abou-Kassem (1975) - *Recommended for hydrocarbon gases*
 - **HY** - Hall & Yarborough (1973) - *Fast, good for most conditions*
-- **WYW** - Wang, Ye & Wu (2021) - *Reasonably fast*
 - **BUR** - Burgoyne, Nielsen & Stanko (2025) - *Universal EOS-based correlation (5-component Peng-Robinson), best for high concentrations of non-hydrocarbons (CO₂, H₂S, N₂, H₂), including pure CO₂ and up to 30%+ hydrogen. Only method supporting H₂. (SPE-229932-MS)*
 
 **Critical Properties**

@@ -245,8 +245,8 @@ class EvolvedGasSGRequest(BaseModel):
     degf: float = Field(..., gt=-460, lt=1000, description="Temperature (degrees Fahrenheit)")
     sg_g: float = Field(..., ge=0, le=3, description="Separator gas specific gravity")
     p: Union[float, List[float]] = Field(..., description="Pressure (psia) - scalar or array")
-    psep: float = Field(100.0, gt=0, description="Separator pressure (psia)")
-    metric: bool = Field(False, description="Use metric units (barsa, degC)")
+    rsb: float = Field(..., ge=0, description="Solution GOR at bubble point (scf/stb)")
+    metric: bool = Field(False, description="Use metric units (barsa, degC, sm3/sm3)")
 
     @field_validator("p")
     @classmethod
@@ -258,6 +258,19 @@ class EvolvedGasSGRequest(BaseModel):
             if v <= 0:
                 raise ValueError("Pressure must be positive")
         return v
+
+
+class StockTankGasSGRequest(BaseModel):
+    """Request model for stock tank gas specific gravity calculation."""
+
+    api: float = Field(..., gt=0, le=100, description="Oil API gravity (degrees)")
+    sg_g: float = Field(..., ge=0, le=3, description="Separator gas specific gravity")
+    psep: float = Field(..., gt=0, description="Separator pressure (psia)")
+    degf_sp: float = Field(
+        ..., gt=-460, lt=1000, description="Separator temperature (degrees Fahrenheit)"
+    )
+    rsp: float = Field(..., gt=0, description="Separator GOR (scf/stb)")
+    metric: bool = Field(False, description="Use metric units (barsa, degC, sm3/sm3)")
 
 
 class JacobyAromaticitySGRequest(BaseModel):

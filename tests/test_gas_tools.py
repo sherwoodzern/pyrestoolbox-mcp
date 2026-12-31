@@ -205,3 +205,13 @@ async def test_gas_with_impurities(mcp_client):
     assert "value" in result
     assert isinstance(result["value"], float)
     assert result["value"] > 0
+
+
+@pytest.mark.anyio
+async def test_gas_z_factor_rejects_removed_wyw_method(mcp_client):
+    """WYW is not in pyrestoolbox any more, so it is refused with the valid choices listed."""
+    result = await mcp_client.call_tool(
+        "gas_z_factor", {"request": {"sg": 0.7, "degf": 180.0, "p": 3000.0, "method": "WYW"}}
+    )
+    assert result.is_error
+    assert "'DAK', 'HY' or 'BUR'" in result.content[0].text

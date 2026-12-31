@@ -198,7 +198,7 @@ Calculate gas compressibility factor (Z-factor).
 | `co2` | float | 0.0 | ge=0.0, le=1.0 | CO2 mole fraction (dimensionless) |
 | `n2` | float | 0.0 | ge=0.0, le=1.0 | N2 mole fraction (dimensionless) |
 | `h2` | float | 0.0 | ge=0.0, le=1.0 | H2 mole fraction (dimensionless) |
-| `method` | Literal['DAK', 'HY', 'WYW', 'BUR'] | 'DAK' |  | Calculation method (DAK recommended) |
+| `method` | Literal['DAK', 'HY', 'BUR'] | 'DAK' |  | Calculation method (DAK recommended) |
 | `metric` | bool | False |  | Use metric units (barsa, degC) |
 
 ### `gas_critical_properties`
@@ -226,7 +226,7 @@ Calculate gas formation volume factor (Bg).
 | `co2` | float | 0.0 | ge=0.0, le=1.0 | CO2 mole fraction (dimensionless) |
 | `n2` | float | 0.0 | ge=0.0, le=1.0 | N2 mole fraction (dimensionless) |
 | `h2` | float | 0.0 | ge=0.0, le=1.0 | H2 mole fraction (dimensionless) |
-| `zmethod` | Literal['DAK', 'HY', 'WYW', 'BUR'] | 'DAK' |  | Z-factor calculation method |
+| `zmethod` | Literal['DAK', 'HY', 'BUR'] | 'DAK' |  | Z-factor calculation method |
 | `metric` | bool | False |  | Use metric units (barsa, degC) |
 
 ### `gas_viscosity`
@@ -241,7 +241,7 @@ Calculate gas viscosity (μg).
 | `co2` | float | 0.0 | ge=0.0, le=1.0 | CO2 mole fraction (dimensionless) |
 | `n2` | float | 0.0 | ge=0.0, le=1.0 | N2 mole fraction (dimensionless) |
 | `h2` | float | 0.0 | ge=0.0, le=1.0 | H2 mole fraction (dimensionless) |
-| `zmethod` | Literal['DAK', 'HY', 'WYW', 'BUR'] | 'DAK' |  | Z-factor calculation method |
+| `zmethod` | Literal['DAK', 'HY', 'BUR'] | 'DAK' |  | Z-factor calculation method |
 | `metric` | bool | False |  | Use metric units (barsa, degC) |
 
 ### `gas_density`
@@ -256,7 +256,7 @@ Calculate gas density (ρg) at reservoir conditions.
 | `co2` | float | 0.0 | ge=0.0, le=1.0 | CO2 mole fraction (dimensionless) |
 | `n2` | float | 0.0 | ge=0.0, le=1.0 | N2 mole fraction (dimensionless) |
 | `h2` | float | 0.0 | ge=0.0, le=1.0 | H2 mole fraction (dimensionless) |
-| `zmethod` | Literal['DAK', 'HY', 'WYW', 'BUR'] | 'DAK' |  | Z-factor calculation method |
+| `zmethod` | Literal['DAK', 'HY', 'BUR'] | 'DAK' |  | Z-factor calculation method |
 | `metric` | bool | False |  | Use metric units (barsa, degC) |
 
 ### `gas_compressibility`
@@ -271,7 +271,7 @@ Calculate gas compressibility (Cg).
 | `co2` | float | 0.0 | ge=0.0, le=1.0 | CO2 mole fraction (dimensionless) |
 | `n2` | float | 0.0 | ge=0.0, le=1.0 | N2 mole fraction (dimensionless) |
 | `h2` | float | 0.0 | ge=0.0, le=1.0 | H2 mole fraction (dimensionless) |
-| `zmethod` | Literal['DAK', 'HY', 'WYW', 'BUR'] | 'DAK' |  | Z-factor calculation method |
+| `zmethod` | Literal['DAK', 'HY', 'BUR'] | 'DAK' |  | Z-factor calculation method |
 | `metric` | bool | False |  | Use metric units (barsa, degC) |
 
 ### `gas_pseudopressure`
@@ -287,7 +287,7 @@ Calculate gas pseudopressure difference (m(p)).
 | `co2` | float | 0.0 | ge=0.0, le=1.0 | CO2 mole fraction (dimensionless) |
 | `n2` | float | 0.0 | ge=0.0, le=1.0 | N2 mole fraction (dimensionless) |
 | `h2` | float | 0.0 | ge=0.0, le=1.0 | H2 mole fraction (dimensionless) |
-| `zmethod` | Literal['DAK', 'HY', 'WYW', 'BUR'] | 'DAK' |  | Z-factor calculation method |
+| `zmethod` | Literal['DAK', 'HY', 'BUR'] | 'DAK' |  | Z-factor calculation method |
 | `metric` | bool | False |  | Use metric units (barsa, degC) |
 
 ### `gas_pressure_from_pz`
@@ -302,7 +302,7 @@ Calculate pressure from P/Z value.
 | `co2` | float | 0.0 | ge=0.0, le=1.0 | CO2 mole fraction (dimensionless) |
 | `n2` | float | 0.0 | ge=0.0, le=1.0 | N2 mole fraction (dimensionless) |
 | `h2` | float | 0.0 | ge=0.0, le=1.0 | H2 mole fraction (dimensionless) |
-| `zmethod` | Literal['DAK', 'HY', 'WYW', 'BUR'] | 'DAK' |  | Z-factor calculation method |
+| `zmethod` | Literal['DAK', 'HY', 'BUR'] | 'DAK' |  | Z-factor calculation method |
 | `metric` | bool | False |  | Use metric units (barsa, degC) |
 
 ### `gas_sg_from_gradient`
@@ -378,7 +378,7 @@ Calculate delta-pseudopressure between two pressures.
 | `co2` | float | 0.0 | ge=0, le=1 | CO2 mole fraction |
 | `n2` | float | 0.0 | ge=0, le=1 | N2 mole fraction |
 | `h2` | float | 0.0 | ge=0, le=1 | H2 mole fraction |
-| `zmethod` | Literal['DAK', 'HY', 'WYW', 'BUR'] | 'DAK' |  | Z-factor method |
+| `zmethod` | Literal['DAK', 'HY', 'BUR'] | 'DAK' |  | Z-factor method |
 | `cmethod` | Literal['PMC', 'SUT', 'BUR', 'BNS'] | 'PMC' |  | Critical properties method |
 | `metric` | bool | False |  | Use metric units |
 
@@ -392,7 +392,7 @@ Create a gas PVT object and compute properties at specified conditions.
 | `h2s` | float | 0.0 | ge=0, le=1 | H2S mole fraction |
 | `n2` | float | 0.0 | ge=0, le=1 | N2 mole fraction |
 | `h2` | float | 0.0 | ge=0, le=1 | H2 mole fraction |
-| `zmethod` | Literal['DAK', 'HY', 'WYW', 'BUR'] | 'DAK' |  | Z-factor method |
+| `zmethod` | Literal['DAK', 'HY', 'BUR'] | 'DAK' |  | Z-factor method |
 | `cmethod` | Literal['PMC', 'SUT', 'BUR', 'BNS'] | 'PMC' |  | Critical properties method |
 | `pressures` | float or List[float] | **required** |  | Pressures to evaluate (psia | barsa) |
 | `temperature` | float | **required** |  | Temperature (deg F | deg C) |
@@ -779,6 +779,7 @@ Calculate gas production rate for radial flow (vertical well).
 | `h2s` | float | 0.0 | ge=0.0, le=1.0 | H2S mole fraction (dimensionless) |
 | `co2` | float | 0.0 | ge=0.0, le=1.0 | CO2 mole fraction (dimensionless) |
 | `n2` | float | 0.0 | ge=0.0, le=1.0 | N2 mole fraction (dimensionless) |
+| `zmethod` | Literal['DAK', 'HY', 'BUR'] | 'DAK' |  | Z-factor method |
 
 ### `gas_rate_linear`
 Calculate gas production rate for linear flow.
@@ -796,6 +797,7 @@ Calculate gas production rate for linear flow.
 | `h2s` | float | 0.0 | ge=0.0, le=1.0 | H2S mole fraction (dimensionless) |
 | `co2` | float | 0.0 | ge=0.0, le=1.0 | CO2 mole fraction (dimensionless) |
 | `n2` | float | 0.0 | ge=0.0, le=1.0 | N2 mole fraction (dimensionless) |
+| `zmethod` | Literal['DAK', 'HY', 'BUR'] | 'DAK' |  | Z-factor method |
 
 ---
 ## Layer Tools
@@ -870,7 +872,7 @@ Perform P/Z gas material balance for OGIP estimation.
 | `cumulative_water` | float or List[float] | None |  | Cumulative water production (optional) |
 | `water_fvf` | float | 1.0 | gt=0 | Water FVF (rb/stb) |
 | `water_influx` | float or List[float] | None |  | Cumulative water influx (optional, for Havlena-Odeh) |
-| `z_method` | Literal['DAK', 'HY', 'WYW', 'BUR'] | 'DAK' |  | Z-factor method |
+| `z_method` | Literal['DAK', 'HY', 'BUR'] | 'DAK' |  | Z-factor method |
 | `c_method` | Literal['PMC', 'SUT', 'BUR'] | 'PMC' |  | Critical properties method |
 | `metric` | bool | False |  | Use metric units (barsa, degC) |
 
@@ -898,7 +900,7 @@ Perform Havlena-Odeh oil material balance for OOIP estimation.
 | `cw` | float | 0.0 | ge=0 | Water compressibility (1/psi | 1/bar) |
 | `rs_method` | Literal['VELAR', 'STAN', 'VALMC'] | 'VELAR' |  | Solution GOR method |
 | `bo_method` | Literal['MCAIN', 'STAN'] | 'MCAIN' |  | Oil FVF method |
-| `z_method` | Literal['DAK', 'HY', 'WYW', 'BUR'] | 'DAK' |  | Z-factor method |
+| `z_method` | Literal['DAK', 'HY', 'BUR'] | 'DAK' |  | Z-factor method |
 | `c_method` | Literal['PMC', 'SUT', 'BUR'] | 'PMC' |  | Critical properties method |
 | `metric` | bool | False |  | Use metric units |
 
@@ -1170,8 +1172,8 @@ Calculate evolved gas specific gravity.
 | `degf` | float | **required** | gt=-460, lt=1000 | Temperature (degrees Fahrenheit) |
 | `sg_g` | float | **required** | ge=0, le=3 | Separator gas specific gravity |
 | `p` | float or List[float] | **required** |  | Pressure (psia) - scalar or array |
-| `psep` | float | 100.0 | gt=0 | Separator pressure (psia) |
-| `metric` | bool | False |  | Use metric units (barsa, degC) |
+| `rsb` | float | **required** | ge=0 | Solution GOR at bubble point (scf/stb) |
+| `metric` | bool | False |  | Use metric units (barsa, degC, sm3/sm3) |
 
 ### `stock_tank_gas_sg`
 Calculate stock tank gas specific gravity.
@@ -1179,11 +1181,11 @@ Calculate stock tank gas specific gravity.
 | Parameter | Type | Default | Constraint | Description |
 |-----------|------|---------|------------|-------------|
 | `api` | float | **required** | gt=0, le=100 | Oil API gravity (degrees) |
-| `degf` | float | **required** | gt=-460, lt=1000 | Temperature (degrees Fahrenheit) |
 | `sg_g` | float | **required** | ge=0, le=3 | Separator gas specific gravity |
-| `p` | float or List[float] | **required** |  | Pressure (psia) - scalar or array |
-| `psep` | float | 100.0 | gt=0 | Separator pressure (psia) |
-| `metric` | bool | False |  | Use metric units (barsa, degC) |
+| `psep` | float | **required** | gt=0 | Separator pressure (psia) |
+| `degf_sp` | float | **required** | gt=-460, lt=1000 | Separator temperature (degrees Fahrenheit) |
+| `rsp` | float | **required** | gt=0 | Separator GOR (scf/stb) |
+| `metric` | bool | False |  | Use metric units (barsa, degC, sm3/sm3) |
 
 ### `oil_sg_from_jacoby`
 Calculate oil specific gravity from molecular weight and Jacoby aromaticity.

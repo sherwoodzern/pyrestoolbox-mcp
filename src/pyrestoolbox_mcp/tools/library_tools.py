@@ -3,7 +3,7 @@
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
-from pyrestoolbox.library import component_library
+from pyrestoolbox.library import comp_library
 
 from ..models.library_models import ComponentPropertiesRequest
 
@@ -21,15 +21,15 @@ def register_library_tools(mcp: MCPServer) -> None:
 
         **Parameters:**
         - **component** (str, required): Component name. Case-insensitive.
-          Examples: "methane", "C1", "ethane", "C2", "propane", "C3", "n-butane", "nC4",
-          "i-butane", "iC4", "benzene", "toluene", "N2", "CO2", "H2S", "H2O".
+          Examples: "methane", "C1", "ethane", "C2", "propane", "C3", "n-butane", "n-C4",
+          "i-butane", "i-C4", "benzene", "toluene", "N2", "CO2", "H2S", "H2O".
         - **eos** (str, optional, default="PR79"): Equation of State model.
           Options: "PR79", "PR77", "SRK", "RK". PR79 recommended.
 
         **Available Components:**
-        - **Light Ends:** Methane (C1), Ethane (C2), Propane (C3), Butane (C4), Pentane (C5)
-        - **Normal Paraffins:** n-C4 through n-C45 (n-butane to n-pentatetracontane)
-        - **Branched Alkanes:** iC4 (isobutane), iC5 (isopentane), neoC5 (neopentane)
+        - **Light Ends:** Methane (C1), Ethane (C2), Propane (C3), Butane, Pentane
+        - **Normal Paraffins:** n-C4 through n-C34 (n-butane to n-tetratriacontane)
+        - **Branched Alkanes:** i-C4 (isobutane), i-C5 (isopentane), neo-C5 (neopentane)
         - **Aromatics:** Benzene (C6H6), Toluene (C7H8), Xylenes (C8H10)
         - **Naphthenes:** Cyclopentane, Cyclohexane
         - **Non-Hydrocarbons:** N2 (nitrogen), CO2 (carbon dioxide), H2S (hydrogen sulfide), H2O (water)
@@ -75,7 +75,8 @@ def register_library_tools(mcp: MCPServer) -> None:
 
         **Returns:**
         Dictionary with:
-        - **component** (str): Component name
+        - **component** (str): Component name as requested
+        - **name** (str): Full name from the database
         - **eos_model** (str): EOS model used
         - **properties** (dict): All critical properties (MW, Tc, Pc, Zc, Omega, Vcritical, Tb, SG)
         - **method** (str): "Component database lookup"
@@ -102,39 +103,25 @@ def register_library_tools(mcp: MCPServer) -> None:
         same EOS model throughout your calculations. PR79 is recommended for most applications.
         For components not in database, use external sources or estimate from correlations.
         """
-        try:
-            # Initialize component library
-            lib = component_library()
-
-            # Get component properties
-            props = lib.get_component(request.component, eos=request.eos)
-
-            return {
-                "component": request.component,
-                "eos_model": request.eos,
-                "properties": {
-                    "molecular_weight_lb_lbmol": float(props["MW"]),
-                    "critical_temperature_degR": float(props["Tc"]),
-                    "critical_pressure_psia": float(props["Pc"]),
-                    "critical_compressibility": float(props["Zc"]),
-                    "acentric_factor": float(props["Omega"]),
-                    "critical_volume_cuft_lbmol": float(props["Vcrit"]),
-                    "boiling_point_degR": float(props["Tb"]),
-                    "specific_gravity": float(props["SG"]),
-                },
-                "method": "Component database lookup",
-                "note": "Properties calibrated for specified EOS model",
-                "inputs": request.model_dump(),
-            }
-        except KeyError:
-            return {
-                "error": f"Component '{request.component}' not found in database",
-                "suggestion": "Try common names like 'Methane', 'C1', 'Ethane', 'C2', etc.",
-                "available_note": "Database includes C1-C45 plus common non-hydrocarbons",
-                "inputs": request.model_dump(),
-            }
-        except Exception as e:
-            return {
-                "error": str(e),
-                "inputs": request.model_dump(),
-            }
+        # 'ALL' returns every property in the library's fixed order
+        (name, mw, tc_degr, pc_psia, zc, _parachor, vc, acentric, _vtran, tb_degf, sg) = (
+            comp_library.prop(request.component, "ALL", model=request.eos)
+        )
+        return {
+            "component": request.component,
+            "name": name,
+            "eos_model": request.eos,
+            "properties": {
+                "molecular_weight_lb_lbmol": float(mw),
+                "critical_temperature_degR": float(tc_degr),
+                "critical_pressure_psia": float(pc_psia),
+                "critical_compressibility": float(zc),
+                "acentric_factor": float(acentric),
+                "critical_volume_cuft_lbmol": float(vc),
+                "boiling_point_degR": float(tb_degf) + 459.67,
+                "specific_gravity": float(sg),
+            },
+            "method": "Component database lookup",
+            "note": "Properties calibrated for specified EOS model",
+            "inputs": request.model_dump(),
+        }

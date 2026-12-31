@@ -8,6 +8,8 @@ import asyncio
 from mcp import Client
 from pyrestoolbox_mcp import mcp
 
+from helpers import call_tool
+
 
 async def rachford_rice_example():
     """Rachford-Rice flash calculation examples."""
@@ -22,7 +24,7 @@ async def rachford_rice_example():
         # Example 1: Simple binary system
         print("\nExample 1: Binary System (Methane + Propane)")
         print("-" * 80)
-        flash1 = await client.call_tool(
+        flash1 = await call_tool(client, 
             "rachford_rice_flash",
             {
                 "zis": [0.6, 0.4],  # Overall composition: 60% C1, 40% C3
@@ -47,7 +49,7 @@ async def rachford_rice_example():
         # Example 2: Three-component system
         print("\nExample 2: Three-Component System")
         print("-" * 80)
-        flash2 = await client.call_tool(
+        flash2 = await call_tool(client, 
             "rachford_rice_flash",
             {
                 "zis": [0.5, 0.3, 0.2],  # C1, C2, C3
@@ -70,7 +72,7 @@ async def rachford_rice_example():
         # Example 3: Near-critical conditions
         print("\nExample 3: Near-Critical Conditions")
         print("-" * 80)
-        flash3 = await client.call_tool(
+        flash3 = await call_tool(client, 
             "rachford_rice_flash",
             {
                 "zis": [0.7, 0.2, 0.1],  # High C1 content
@@ -89,7 +91,7 @@ async def rachford_rice_example():
         print("-" * 80)
         # Typical separator conditions: 100 psia, 80 degF
         # K-values would be calculated from EOS or correlations
-        separator_flash = await client.call_tool(
+        separator_flash = await call_tool(client, 
             "rachford_rice_flash",
             {
                 "zis": [0.65, 0.20, 0.10, 0.05],  # C1, C2, C3, nC4
@@ -127,7 +129,7 @@ async def rachford_rice_example():
         print(f"\n{'K_C1':>8} | {'K_C3':>8} | {'Vapor Frac':>12} | {'y_C1':>10} | {'x_C1':>10}")
         print("-" * 55)
         for k_vals in k_scenarios:
-            flash_sens = await client.call_tool(
+            flash_sens = await call_tool(client, 
                 "rachford_rice_flash",
                 {
                     "zis": z_feed,

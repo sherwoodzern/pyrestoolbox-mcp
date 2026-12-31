@@ -8,6 +8,8 @@ import asyncio
 from mcp import Client
 from pyrestoolbox_mcp import mcp
 
+from helpers import call_tool
+
 
 async def well_performance_analysis():
     """Complete well performance analysis workflow."""
@@ -54,9 +56,10 @@ async def well_performance_analysis():
         # Step 1: Generate IPR curve
         print("\nStep 1: Generate IPR Curve")
         print("-" * 80)
-        pwf_values = [pi * (1 - i / 20) for i in range(21)]  # 0% to 100% drawdown
+        # Sandface pressure must be positive, so the last point is atmospheric pressure
+        pwf_values = [max(pi * (1 - i / 20), 14.7) for i in range(21)]
 
-        qo_result = await client.call_tool(
+        qo_result = await call_tool(client, 
             "oil_rate_radial",
             {
                 "pi": pi,
@@ -95,7 +98,7 @@ async def well_performance_analysis():
         print(f"{'Permeability (mD)':>20} | {'Rate (STB/day)':>15}")
         print("-" * 40)
         for k_test in k_values:
-            qo_k = await client.call_tool(
+            qo_k = await call_tool(client, 
                 "oil_rate_radial",
                 {
                     "pi": pi,
@@ -128,7 +131,7 @@ async def well_performance_analysis():
         print("-" * 40)
         max_qo_s = None
         for s_test in s_values:
-            qo_s = await client.call_tool(
+            qo_s = await call_tool(client, 
                 "oil_rate_radial",
                 {
                     "pi": pi,
@@ -160,7 +163,7 @@ async def well_performance_analysis():
         area = 10000  # Cross-sectional area for linear flow (ft²)
         length = 1000  # Length for linear flow (ft)
 
-        qo_radial = await client.call_tool(
+        qo_radial = await call_tool(client, 
             "oil_rate_radial",
             {
                 "pi": pi,
@@ -179,7 +182,7 @@ async def well_performance_analysis():
             },
         )
 
-        qo_linear = await client.call_tool(
+        qo_linear = await call_tool(client, 
             "oil_rate_linear",
             {
                 "pi": pi,
@@ -190,6 +193,7 @@ async def well_performance_analysis():
                 "psd": pwf_test,
                 "area": area,
                 "length": length,
+                "h": h,
                 "k": k,
                 "rsb": rsb,
                 "vogel": False,
@@ -213,9 +217,9 @@ async def well_performance_analysis():
         # Step 5: Vogel IPR for below bubble point
         print("\nStep 5: Vogel IPR (Below Bubble Point)")
         print("-" * 80)
-        pwf_vogel = [pb * (1 - i / 10) for i in range(11)]  # From Pb to 0
+        pwf_vogel = [max(pb * (1 - i / 10), 14.7) for i in range(11)]  # From Pb to atmospheric
 
-        qo_vogel = await client.call_tool(
+        qo_vogel = await call_tool(client, 
             "oil_rate_radial",
             {
                 "pi": pi,

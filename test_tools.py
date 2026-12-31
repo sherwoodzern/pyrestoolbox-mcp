@@ -64,10 +64,10 @@ async def test_all_tools():
                 "api": 35.0, "degf": 180.0, "rsb": 800.0, "sg_g": 0.75, "method": "VALMC"
             }}),
             ("evolved_gas_sg", {"request": {
-                "api": 35.0, "degf": 180.0, "sg_g": 0.75, "p": 3500.0
+                "api": 35.0, "degf": 180.0, "sg_g": 0.75, "p": 3500.0, "rsb": 800.0
             }}),
             ("stock_tank_gas_sg", {"request": {
-                "api": 35.0, "degf": 180.0, "sg_g": 0.75, "p": 3500.0
+                "api": 35.0, "sg_g": 0.75, "psep": 100.0, "degf_sp": 100.0, "rsp": 720.0
             }}),
             ("oil_sg_from_jacoby", {"request": {"mw": 200.0, "ja": 0.3}}),
             ("weighted_average_gas_sg", {"request": {
@@ -79,7 +79,7 @@ async def test_all_tools():
             ("oil_twu_critical_properties", {"request": {"mw": 200.0, "sg": 0.85}}),
             ("stock_tank_incremental_gor", {"request": {"psp": 100.0, "degf_sp": 100.0, "api": 35.0}}),
             ("validate_gas_gravities", {"request": {
-                "rst": 100.0, "rsp": 700.0, "sg_st": 1.2
+                "sg_sp": 0.75, "rst": 100.0, "rsp": 700.0, "sg_st": 1.2
             }}),
         ]
         
