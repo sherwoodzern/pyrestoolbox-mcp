@@ -1,6 +1,6 @@
 # pyResToolbox MCP — Complete Tool Reference
 
-All 110 tools with exact parameter names, types, constraints, defaults, and descriptions.
+All 111 tools with exact parameter names, types, constraints, defaults, and descriptions.
 Generated from source code at https://github.com/gabrielserrao/pyrestoolbox-mcp
 
 ---
@@ -107,6 +107,19 @@ Generate a production rate and cumulative forecast from decline parameters.
 | `m` | float | None |  | Duong  |
 
 Returns `time`, `rate`, `volume` (production in each time step, e.g. monthly volumes when `dt` is one month), `cumulative` and `eur`.
+
+### `auto_decline_forecast`
+Choose the decline model, fit it and forecast future production in one call.
+
+| Parameter | Type | Default | Constraint | Description |
+|-----------|------|---------|------------|-------------|
+| `time` | float or List[float] | **required** |  | Time array in ascending order |
+| `rates` | float or List[float] | **required** |  | Production rate array (must be > 0) |
+| `forecast_time` | float | **required** | > 0 | How far to forecast beyond the last historical time |
+| `dt` | float | 1.0 | > 0 | Time step (default 1.0) |
+| `q_min` | float | 0.0 | >= 0 | Economic limit rate (0 = no cutoff) |
+| `uptime` | float | 1.0 | > 0, <= 1 | Uptime fraction (0-1) |
+| `holdback_fraction` | float | 0.25 | > 0, < 1 | Fraction of the latest points held back from the fit |
 
 ### `arps_rate`
 Calculate Arps decline rate at specified time(s).

@@ -47,6 +47,17 @@ class HoldbackDeclineTestRequest(BaseModel):
         return v
 
 
+class AutoDeclineForecastRequest(HoldbackDeclineTestRequest):
+    """Request model for choosing a decline model, fitting it and forecasting in one call."""
+
+    forecast_time: float = Field(
+        ..., gt=0, description="How far to forecast beyond the last historical time"
+    )
+    dt: float = Field(1.0, gt=0, description="Time step (default 1.0)")
+    q_min: float = Field(0.0, ge=0, description="Economic limit rate (0 = no cutoff)")
+    uptime: float = Field(1.0, gt=0, le=1, description="Uptime fraction (0-1)")
+
+
 class FitDeclineCumRequest(BaseModel):
     """Request model for decline curve fitting to rate vs cumulative data."""
 

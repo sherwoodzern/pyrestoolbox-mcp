@@ -9,6 +9,7 @@ from mcp.server.mcpserver import MCPServer
 from pyrestoolbox.shared_fns import ransac_linreg
 
 from ..models.dca_models import (
+    AutoDeclineForecastRequest,
     CompareDeclineFitsRequest,
     FitDeclineRequest,
     FitDeclineCumRequest,
@@ -470,6 +471,86 @@ def register_dca_tools(mcp: MCPServer) -> None:
             "volume": volume.tolist(),
             "cumulative": fc.Qcum.tolist(),
             "eur": float(fc.eur),
+        }
+
+    @mcp.tool()
+    def auto_decline_forecast(request: AutoDeclineForecastRequest) -> dict[str, Any]:
+        """Choose the decline model, fit it and forecast future production in one call.
+
+        **PRODUCTION FORECASTING TOOL** - Runs three steps on one well's history:
+        1. `holdback_decline_test` picks the model (exponential, harmonic or hyperbolic)
+           that best predicts the held-back recent rates.
+        2. `fit_decline` refits that model on the full history.
+        3. `decline_forecast` forecasts from the refitted qi, di and b.
+
+        **Parameters:**
+        - **time** (list[float], required): Time array in ascending order, spaced by dt.
+        - **rates** (list[float], required): Production rate array. All values must be > 0.
+        - **forecast_time** (float, required): How far to forecast beyond the last
+          historical time, in the same units as time.
+        - **dt** (float, optional, default=1.0): Time step.
+        - **q_min** (float, optional, default=0): Economic limit rate. 0 = no cutoff.
+        - **uptime** (float, optional, default=1.0): Uptime fraction (0-1).
+        - **holdback_fraction** (float, optional, default=0.25): Fraction of the latest
+          points held back in step 1.
+
+        **Returns:**
+        - `holdback_test`: each model's error on the held-back points and `lowest_error`.
+        - `fit`: method, qi, di, b and r_squared of the chosen model on the full history.
+        - `forecast`: future periods only (after the last historical time): `time`,
+          `rate`, `volume` per step, `cumulative` counted from the end of history, and
+          `total_volume`. Empty if the economic limit is reached before history ends.
+
+        **Example:**
+        ```json
+        {"time": [0,1,2,3,4,5,6,7,8,9,10,11], "rates": [1000,905,819,741,670,607,549,497,449,407,368,333], "forecast_time": 60}
+        ```
+        """
+        test = holdback_decline_test(
+            HoldbackDeclineTestRequest(
+                time=request.time, rates=request.rates, holdback_fraction=request.holdback_fraction
+            )
+        )
+        if test["lowest_error"] is None:
+            raise ValueError("No decline model could be fitted to the early history")
+
+        fit = fit_decline(
+            FitDeclineRequest(time=request.time, rates=request.rates, method=test["lowest_error"])
+        )
+        t_last = request.time[-1]
+        full = decline_forecast(
+            DeclineForecastRequest(
+                method=fit["method"],
+                qi=fit["qi"],
+                di=fit["di"],
+                b=fit["b"],
+                t_end=t_last + request.forecast_time,
+                dt=request.dt,
+                q_min=request.q_min,
+                uptime=request.uptime,
+            )
+        )
+        future = np.asarray(full["time"]) > t_last
+        volume = np.asarray(full["volume"])[future]
+        log.debug(
+            f"auto_decline_forecast: chose {fit['method']}; {future.sum()} future steps after "
+            f"t={t_last:g}, total future volume={volume.sum():.6g}"
+        )
+        return {
+            "holdback_test": {
+                "models": [
+                    {k: v for k, v in m.items() if k != "predicted"} for m in test["models"]
+                ],
+                "lowest_error": test["lowest_error"],
+            },
+            "fit": {k: fit[k] for k in ("method", "qi", "di", "b", "r_squared")},
+            "forecast": {
+                "time": np.asarray(full["time"])[future].tolist(),
+                "rate": np.asarray(full["rate"])[future].tolist(),
+                "volume": volume.tolist(),
+                "cumulative": np.cumsum(volume).tolist(),
+                "total_volume": float(volume.sum()),
+            },
         }
 
     @mcp.tool()

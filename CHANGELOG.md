@@ -197,6 +197,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `compare_decline_fits` tool: fits exponential, harmonic and hyperbolic decline to the same data and returns qi, di, b and R-squared for each
 - `holdback_decline_test` tool: fits each Arps model to the early history and reports its error against the held-back recent rates
+- `auto_decline_forecast` tool: picks the model with the hold-back test, refits it on the full history and returns the future forecast in one call
 - `--debug` option: logs decline curve calculation details (fitted qi/di, forecast steps) to stderr
 
 ### Changed
