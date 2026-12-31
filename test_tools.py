@@ -64,7 +64,8 @@ async def test_all_tools():
                 "api": 35.0, "degf": 180.0, "rsb": 800.0, "sg_g": 0.75, "method": "VALMC"
             }}),
             ("evolved_gas_sg", {"request": {
-                "api": 35.0, "degf": 180.0, "sg_g": 0.75, "p": 3500.0, "rsb": 800.0
+                "api": 35.0, "degf": 180.0, "sg_g": 0.75, "p": 3500.0,
+                "psep": 100.0, "degf_sp": 100.0, "rsp": 720.0
             }}),
             ("stock_tank_gas_sg", {"request": {
                 "api": 35.0, "sg_g": 0.75, "psep": 100.0, "degf_sp": 100.0, "rsp": 720.0

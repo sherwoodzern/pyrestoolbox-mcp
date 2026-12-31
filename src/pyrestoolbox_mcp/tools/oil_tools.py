@@ -30,6 +30,17 @@ from ..models.oil_models import (
 )
 
 
+def _separator_field_units(request) -> tuple[float, float, float]:
+    """Return separator pressure (psia), temperature (degF) and GOR (scf/stb) of a request."""
+    if request.metric:
+        return (
+            request.psep * BAR_TO_PSI,
+            degc_to_degf(request.degf_sp),
+            request.rsp * SM3_PER_SM3_TO_SCF_PER_STB,
+        )
+    return request.psep, request.degf_sp, request.rsp
+
+
 def _per_point(fn, **inputs) -> float | list[float]:
     """Call fn once per point of the broadcast inputs, since pyrestoolbox takes scalars.
 
@@ -935,21 +946,28 @@ def register_oil_tools(mcp: MCPServer) -> None:
         Returns dimensionless specific gravity (air = 1.0).
 
         Args:
-            request: Oil API gravity, temperature, separator gas gravity (sg_g),
-                    pressure(s) and solution GOR at bubble point (rsb). With
-                    metric=True, pressure is in barsa, temperature in degC and rsb
-                    in sm3/sm3.
+            request: Oil API gravity, reservoir temperature, separator gas gravity
+                    (sg_g), pressure(s), and the separator pressure (psep),
+                    temperature (degf_sp) and GOR (rsp). The solution GOR at bubble
+                    point is the separator GOR plus the stock tank GOR estimated
+                    from the separator conditions, unless rsb is given, in which
+                    case rsb is used and the separator conditions are not needed.
+                    With metric=True, pressures are in barsa, temperatures in degC
+                    and rsp and rsb in sm3/sm3.
 
         Returns:
             Dictionary with evolved gas SG value(s), units, and inputs
         """
         # The library correlation is field units only
-        if request.metric:
-            degf = degc_to_degf(request.degf)
-            rsb = request.rsb * SM3_PER_SM3_TO_SCF_PER_STB
-            to_psia = BAR_TO_PSI
+        if request.rsb is None:
+            psep, degf_sp, rsp = _separator_field_units(request)
+            rsb = rsp + oil.oil_rs_st(psp=psep, degf_sp=degf_sp, api=request.api)
         else:
-            degf, rsb, to_psia = request.degf, request.rsb, 1.0
+            rsb = request.rsb * (SM3_PER_SM3_TO_SCF_PER_STB if request.metric else 1.0)
+        if request.metric:
+            degf, to_psia = degc_to_degf(request.degf), BAR_TO_PSI
+        else:
+            degf, to_psia = request.degf, 1.0
 
         value = _per_point(
             lambda p: oil.sg_evolved_gas(
@@ -960,6 +978,7 @@ def register_oil_tools(mcp: MCPServer) -> None:
 
         return {
             "value": value,
+            "rsb_scf_stb": float(rsb),
             "method": "McCain & Hill (1995)",
             "units": "dimensionless (air=1)",
             "inputs": request.model_dump(),
@@ -991,13 +1010,7 @@ def register_oil_tools(mcp: MCPServer) -> None:
             Dictionary with stock tank gas SG value, units, and inputs
         """
         # The library correlation is field units only
-        if request.metric:
-            psep = request.psep * BAR_TO_PSI
-            degf_sp = degc_to_degf(request.degf_sp)
-            rsp = request.rsp * SM3_PER_SM3_TO_SCF_PER_STB
-        else:
-            psep, degf_sp, rsp = request.psep, request.degf_sp, request.rsp
-
+        psep, degf_sp, rsp = _separator_field_units(request)
         sg_st = oil.sg_st_gas(
             psp=psep, rsp=rsp, api=request.api, sg_sp=request.sg_g, degf_sp=degf_sp
         )
