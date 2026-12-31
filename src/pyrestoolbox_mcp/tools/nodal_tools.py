@@ -182,7 +182,7 @@ def register_nodal_tools(mcp: MCPServer) -> None:
                 "rate": (
                     "sm3/d"
                     if request.metric
-                    else ("MMscf/d" if request.well_type == "gas" else "STB/d")
+                    else ("Mscf/d" if request.well_type == "gas" else "STB/d")
                 ),
             },
         }
@@ -199,7 +199,8 @@ def register_nodal_tools(mcp: MCPServer) -> None:
         - **completion** (object, required): Wellbore completion description.
         - **vlp_method** (str, optional, default="WG"): VLP correlation.
         - **well_type** (str, optional, default="gas"): "gas" or "oil".
-        - **rates** (list[float], optional): Rates to evaluate. Auto-generated if None.
+        - **rates** (list[float], optional): Rates to evaluate (Mscf/d for gas, STB/d for
+          oil; sm3/d if metric). Auto-generated if None.
         - **n_rates** (int, optional, default=20): Number of rate points.
         - **max_rate** (float, optional): Maximum rate for auto-generation.
         - **metric** (bool, optional, default=false): Use metric units.
@@ -284,7 +285,7 @@ def register_nodal_tools(mcp: MCPServer) -> None:
             metric=request.metric,
         )
         rate_unit = (
-            "sm3/d" if request.metric else ("MMscf/d" if request.well_type == "gas" else "STB/d")
+            "sm3/d" if request.metric else ("Mscf/d" if request.well_type == "gas" else "STB/d")
         )
         p_unit = "barsa" if request.metric else "psia"
         response = {

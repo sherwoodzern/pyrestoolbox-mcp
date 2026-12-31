@@ -215,6 +215,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `evolved_gas_sg` failed on every call and used a fixed solution GOR of 800 scf/stb; it now takes the separator conditions `psep`, `degf_sp` and `rsp` or a known bubble-point GOR as `rsb` (without `rsb`, solution GOR is `rsp` plus the stock tank GOR estimated from the separator conditions; the value used is returned as `rsb_scf_stb`), converts metric inputs itself, accepts pressure lists, and reports its method as McCain & Hill (1995)
 - `stock_tank_gas_sg` used a fixed separator GOR (720 scf/stb) and separator temperature (100 degF); it now takes `rsp` and `degf_sp` as required inputs along with `psep`, converts metric inputs itself, and reports its method as Valko-McCain (2003). The unused `degf` and `p` inputs are removed
 - `test_tools.py` called `validate_gas_gravities` with neither gravity, which the tool correctly rejects; the validator now passes a separator gravity
+- `gas_hydrate_prediction` and `ratio_forecast` failed on every call because of renamed fields in pyrestoolbox 3.10
+- `validate_simulation_deck` reported decks with missing INCLUDE files as valid; it now returns the missing files, resolves INCLUDE paths from each deck's directory, and returns `zip_archives`. The `console_summary` input and `found_files` output are removed
+- `extract_eclipse_problem_cells` misread the library's result; it now returns the wells and cells out of tolerance per problem category with counts. The `silent` input is removed
+- `ipr_curve` and `operating_point` labelled gas rates MMscf/d; the values are Mscf/d
+- `geomech_ucs_from_logs` returned MPa as psi for the McNally correlation and an incorrect value for Horsrud
+- `geomech_thermal_stress` had the sign reversed; cooling now gives a negative stress change
 - All scripts in `examples/` run again: updated to the `mcp.Client` API, current result field names and valid inputs
 
 ### Changed

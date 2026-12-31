@@ -685,14 +685,9 @@ def register_dca_tools(mcp: MCPServer) -> None:
 
         **Returns:** Predicted ratio values.
         """
-        # Build RatioResult-like object
-        rr = dca.RatioResult()
-        rr.method = request.method
-        rr.a = request.a
-        rr.b = request.b
-        rr.c = request.c
-        rr.domain = request.domain
-        rr.r_squared = 0
+        rr = dca.RatioResult(
+            method=request.method, a=request.a, b=request.b, c=request.c, domain=request.domain
+        )
 
         x = np.array(request.x) if isinstance(request.x, list) else request.x
         result = dca.ratio_forecast(result=rr, x=x)

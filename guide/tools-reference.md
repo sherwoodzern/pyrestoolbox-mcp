@@ -1407,7 +1407,6 @@ Extract convergence problem cells from ECLIPSE/Intersect PRT file.
 | Parameter | Type | Default | Constraint | Description |
 |-----------|------|---------|------------|-------------|
 | `filename` | str | **required** |  | Path to ECLIPSE/Intersect PRT file |
-| `silent` | bool | True |  | Suppress console output |
 
 ### `validate_simulation_deck`
 Validate and process ECLIPSE simulation deck with INCLUDE files.
@@ -1416,7 +1415,6 @@ Validate and process ECLIPSE simulation deck with INCLUDE files.
 |-----------|------|---------|------------|-------------|
 | `files2scrape` | List[str] | **required** |  | List of deck files to process (e.g., [ |
 | `tozip` | bool | False |  | Create zip archive of all referenced files |
-| `console_summary` | bool | True |  | Print summary to console |
 
 ### `generate_black_oil_table_og`
 Generate oil-gas black oil PVT tables (PVTO/PVDO + PVDG).

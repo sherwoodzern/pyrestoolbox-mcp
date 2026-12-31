@@ -405,8 +405,8 @@ The `rw` (wellbore radius) must be less than `re` (drainage radius) or validatio
 | `rachford_rice_flash` | zis[], Kis[] | zis must sum to ~1.0 |
 | `generate_black_oil_table_og` | pi, api, degf, sg_g, pmax | Various optional params |
 | `generate_pvtw_table` | pi, degf | wt=0.0, ch4_sat=0.0, pmin=500, pmax=10000, nrows=20 |
-| `extract_eclipse_problem_cells` | filename | silent=true |
-| `validate_simulation_deck` | files2scrape[] | tozip=false, console_summary=true |
+| `extract_eclipse_problem_cells` | filename | |
+| `validate_simulation_deck` | files2scrape[] | tozip=false |
 | `evaluate_jerauld` | s[], a, b | — |
 | `check_let_physical` | s[], L, E, T | All L,E,T must be > 0 |
 

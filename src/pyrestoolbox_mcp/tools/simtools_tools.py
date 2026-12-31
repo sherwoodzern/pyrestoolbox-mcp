@@ -1,5 +1,7 @@
 """Simulation tools for MCPServer."""
 
+import contextlib
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -20,6 +22,14 @@ from ..models.simtools_models import (
     JerauldRequest,
     IsLETPhysicalRequest,
 )
+
+_PROBLEM_CATEGORIES = (
+    "well_pressure_change",
+    "grid_pressure_change",
+    "grid_saturation_change",
+    "grid_composition_change",
+)
+
 
 
 def register_simtools_tools(mcp: MCPServer) -> None:
@@ -435,190 +445,84 @@ def register_simtools_tools(mcp: MCPServer) -> None:
 
     @mcp.tool()
     def extract_eclipse_problem_cells(request: ExtractProblemCellsRequest) -> dict[str, Any]:
-        """Extract convergence problem cells from ECLIPSE/Intersect PRT file.
+        """Find the wells and cells behind convergence problems in an Intersect PRT file.
 
-        **SIMULATION DIAGNOSTICS TOOL** - Parse ECLIPSE/Intersect PRT output
-        files to extract cells with convergence failures, material balance
-        errors, or other simulation problems.
+        **SIMULATION DIAGNOSTICS TOOL** - Reads the nonlinear convergence reports in
+        an Intersect (IX) .PRT file. For every timestep that used the maximum number
+        of Newton iterations, it takes the entities still outside tolerance in the
+        last iteration and counts how often each one appears.
 
-        **What It Does:**
-        - Scans ECLIPSE .PRT files for error/warning messages
-        - Identifies problem cells by (I, J, K) grid coordinates
-        - Extracts timestep and iteration information
-        - Reports error types and severity
+        **Problem categories:**
+        - **well_pressure_change:** wells with out-of-tolerance pressure change
+        - **grid_pressure_change:** cells with out-of-tolerance pressure change
+        - **grid_saturation_change:** cells with out-of-tolerance saturation change
+        - **grid_composition_change:** cells with out-of-tolerance composition change
 
-        **Applications:**
-        - **Convergence Debugging:** Find cells causing timestep cuts
-        - **Model QC:** Identify grid initialization issues
-        - **Performance Tuning:** Locate problematic regions
-        - **Numerical Stability:** Track material balance errors
+        **Parameters:**
+        - **filename** (str, required): Path to the Intersect .PRT file.
 
-        **Common Problems Detected:**
-        - Material balance errors
-        - Negative saturations
-        - Pressure/temperature out of range
-        - Flash calculation failures
-        - Linear solver issues
-        - Severe saturation changes
-
-        **Workflow:**
-        1. Run ECLIPSE/Intersect simulation
-        2. Locate the .PRT output file
-        3. Use this tool to extract problem cell locations
-        4. Investigate problematic cells in pre-processor
-        5. Refine initialization or grid properties
-
-        **Output Format:** List of problem cells with timestep, iteration,
-        cell coordinates (I,J,K), error type, and severity.
-
-        Args:
-            request: Path to PRT file and output options
-
-        Returns:
-            Dictionary with list of problem cells and summary statistics
+        **Returns:** For each category, the wells or cells involved and how many
+        times each appeared, most frequent first, plus the total count. A file that
+        is missing or is not an Intersect PRT file is a tool error.
         """
-        try:
-            # Extract problem cells from PRT file
-            results = simtools.ix_extract_problem_cells(
-                filename=request.filename, silent=request.silent
-            )
+        frames = simtools.ix_extract_problem_cells(filename=request.filename, silent=True)
+        problems = {
+            category: [
+                {"name": str(name), "count": int(count)} for name, count in frame["Count"].items()
+            ]
+            if not frame.empty
+            else []
+            for category, frame in zip(_PROBLEM_CATEGORIES, frames)
+        }
 
-            if not results:
-                return {
-                    "problem_cells": [],
-                    "total_problems": 0,
-                    "message": "No convergence problems detected in PRT file",
-                    "file": request.filename,
-                    "inputs": request.model_dump(),
-                }
-
-            # Process results into structured format
-            problem_list = []
-            for problem in results:
-                problem_list.append(
-                    {
-                        "timestep": problem.get("timestep", "Unknown"),
-                        "iteration": problem.get("iteration", "Unknown"),
-                        "i": problem.get("i", -1),
-                        "j": problem.get("j", -1),
-                        "k": problem.get("k", -1),
-                        "error_type": problem.get("error_type", "Unknown"),
-                        "message": problem.get("message", ""),
-                    }
-                )
-
-            return {
-                "problem_cells": problem_list,
-                "total_problems": len(problem_list),
-                "file": request.filename,
-                "method": "ECLIPSE/Intersect PRT file parsing",
-                "inputs": request.model_dump(),
-                "note": "Investigate problem cells in grid pre-processor to resolve convergence issues",
-            }
-
-        except FileNotFoundError:
-            return {
-                "error": f"PRT file not found: {request.filename}",
-                "suggestion": "Verify file path and ensure ECLIPSE/Intersect simulation completed",
-                "inputs": request.model_dump(),
-            }
-        except Exception as e:
-            return {
-                "error": str(e),
-                "file": request.filename,
-                "inputs": request.model_dump(),
-            }
+        return {
+            "problems": problems,
+            "total_problems": sum(p["count"] for found in problems.values() for p in found),
+            "file": request.filename,
+            "method": "Intersect PRT nonlinear convergence report parsing",
+            "inputs": request.model_dump(),
+        }
 
     @mcp.tool()
     def validate_simulation_deck(request: ZipSimDeckRequest) -> dict[str, Any]:
-        """Validate and process ECLIPSE simulation deck with INCLUDE files.
+        """Check that every INCLUDE file of a simulation deck exists, and optionally zip it.
 
-        **DECK MANAGEMENT TOOL** - Recursively process ECLIPSE/Intersect
-        simulation decks to find all INCLUDE files, validate references,
-        and optionally create a complete archive.
+        **SIMULATION QC TOOL** - Follows the INCLUDE references of each ECLIPSE .DATA
+        or Intersect .afi deck, including nested references, and reports the files
+        that do not exist. INCLUDE paths are resolved from the deck's own directory.
 
-        **What It Does:**
-        - Parses main DATA file for INCLUDE keywords
-        - Recursively follows INCLUDE chains
-        - Validates all referenced files exist
-        - Identifies missing or broken references
-        - Optionally creates zip archive with all files
+        **Parameters:**
+        - **files2scrape** (list[str], required): Paths to the deck files to check.
+        - **tozip** (bool, optional, default=False): Also write a zip archive of each
+          deck and its include files next to the deck, named after the deck. Zipping
+          a deck with missing files is a tool error.
 
-        **Applications:**
-        - **Deck Validation:** Ensure all files present before submission
-        - **Deck Transfer:** Create complete archive for sharing
-        - **Version Control:** Bundle all files for archiving
-        - **QC Check:** Verify deck completeness before cluster runs
-
-        **Workflow:**
-        1. Specify main DATA file(s) to check
-        2. Tool recursively finds all INCLUDE files
-        3. Validates each file exists
-        4. Reports missing files or broken paths
-        5. Optionally creates zip with all referenced files
-
-        **INCLUDE File Support:**
-        - Absolute paths: /full/path/to/file.inc
-        - Relative paths: ../INCLUDE/GRID.GRDECL
-        - Same directory: SCHEDULE.INC
-        - Nested INCLUDE chains: INCLUDE files that reference other INCLUDE files
-
-        **Output Formats:**
-        - Summary of all files found
-        - List of missing/broken references
-        - Optional: ZIP archive with complete deck
-
-        Args:
-            request: List of DATA files, zip option, console output preference
-
-        Returns:
-            Dictionary with file inventory, validation results, and optional zip path
+        **Returns:** The missing files, a status of VALID or INCOMPLETE, and the
+        zip archive paths when tozip is set. A deck file that does not exist is a
+        tool error.
         """
-        try:
-            # Process simulation deck
-            results = simtools.zip_check_sim_deck(
-                files2scrape=request.files2scrape,
-                tozip=request.tozip,
-                console_summary=request.console_summary,
-            )
+        missing_files = []
+        archives = []
+        for deck in request.files2scrape:
+            path = Path(deck).resolve(strict=True)
+            with contextlib.chdir(path.parent):
+                missing_files += simtools.zip_check_sim_deck(
+                    files2scrape=[path.name], tozip=request.tozip, console_summary=False
+                )
+            if request.tozip:
+                archives.append(str(path.with_suffix(".zip")))
 
-            # Parse results (format depends on pyrestoolbox implementation)
-            if isinstance(results, dict):
-                found_files = results.get("found_files", [])
-                missing_files = results.get("missing_files", [])
-                zip_path = results.get("zip_path", None)
-            else:
-                # If results is a list of files
-                found_files = results if isinstance(results, list) else []
-                missing_files = []
-                zip_path = None
-
-            return {
-                "deck_validation": {
-                    "main_files": request.files2scrape,
-                    "total_files_found": len(found_files),
-                    "total_files_missing": len(missing_files),
-                    "status": "VALID" if len(missing_files) == 0 else "INCOMPLETE",
-                },
-                "found_files": found_files,
-                "missing_files": missing_files,
-                "zip_archive": zip_path if request.tozip else None,
-                "method": "Recursive INCLUDE file parsing",
-                "inputs": request.model_dump(),
-                "note": "All referenced files must exist for successful simulation run",
-            }
-
-        except FileNotFoundError as e:
-            return {
-                "error": f"Main deck file not found: {e}",
-                "suggestion": "Verify paths to DATA files are correct",
-                "inputs": request.model_dump(),
-            }
-        except Exception as e:
-            return {
-                "error": str(e),
-                "inputs": request.model_dump(),
-            }
+        return {
+            "deck_validation": {
+                "main_files": request.files2scrape,
+                "total_files_missing": len(missing_files),
+                "status": "VALID" if not missing_files else "INCOMPLETE",
+            },
+            "missing_files": missing_files,
+            "zip_archives": archives,
+            "method": "Recursive INCLUDE file parsing",
+            "inputs": request.model_dump(),
+        }
 
     @mcp.tool()
     def generate_black_oil_table_og(request: BlackOilTableRequest2) -> dict[str, Any]:
