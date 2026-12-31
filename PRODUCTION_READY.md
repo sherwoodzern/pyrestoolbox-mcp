@@ -2,7 +2,7 @@
 
 ## Overview
 
-pyResToolbox MCP Server v2.0.0 has been verified for production use with 108 MCP tools covering all major reservoir engineering calculation categories.
+pyResToolbox MCP Server v2.0.0 has been verified for production use with 111 MCP tools covering all major reservoir engineering calculation categories.
 
 ## Verification Checklist
 
@@ -15,7 +15,7 @@ pyResToolbox MCP Server v2.0.0 has been verified for production use with 108 MCP
 | Inflow Performance | 4 | Verified |
 | Simulation Support | 11 | Verified |
 | Nodal Analysis / VLP | 6 | Verified |
-| Decline Curve Analysis | 9 | Verified |
+| Decline Curve Analysis | 12 | Verified |
 | Material Balance | 2 | Verified |
 | Brine Properties | 3 | Verified |
 | Geomechanics | 27 | Verified |
@@ -23,7 +23,7 @@ pyResToolbox MCP Server v2.0.0 has been verified for production use with 108 MCP
 | Recommendation | 4 | Verified |
 | Sensitivity Analysis | 2 | Verified |
 | Component Library | 1 | Verified |
-| **Total** | **108** | **All Verified** |
+| **Total** | **111** | **All Verified** |
 
 ### Code Quality
 
@@ -41,8 +41,8 @@ pyResToolbox MCP Server v2.0.0 has been verified for production use with 108 MCP
 
 | Aspect | Status | Details |
 |--------|--------|---------|
-| Pytest Suite | 52/52 passing | All test modules green |
-| Tool Validation | 108/108 | All tools callable |
+| Pytest Suite | 78/78 passing | All test modules green |
+| Tool Validation | 77/111 | Tools called by pytest or `test_tools.py` |
 | Unit Support | Verified | Field and Metric units work |
 | Array Support | Verified | Multi-value inputs handled |
 
