@@ -103,7 +103,9 @@ class OutflowCurveRequest(BaseModel):
     vlp_method: Literal["HB", "WG", "GRAY", "BB"] = Field("WG", description="VLP correlation")
     well_type: Literal["gas", "oil"] = Field("gas", description="Well type")
     rates: Optional[List[float]] = Field(
-        None, description="Rates to evaluate (auto-generated if None)"
+        None,
+        description="Rates to evaluate (Mscf/d for gas, STB/d for oil; sm3/d if metric). "
+        "Auto-generated if None",
     )
     n_rates: int = Field(20, gt=1, le=100, description="Number of rate points if rates is None")
     max_rate: Optional[float] = Field(None, description="Maximum rate for auto-generation")

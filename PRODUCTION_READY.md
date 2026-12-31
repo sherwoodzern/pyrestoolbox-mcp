@@ -41,8 +41,8 @@ pyResToolbox MCP Server v2.0.0 has been verified for production use with 111 MCP
 
 | Aspect | Status | Details |
 |--------|--------|---------|
-| Pytest Suite | 78/78 passing | All test modules green |
-| Tool Validation | 77/111 | Tools called by pytest or `test_tools.py` |
+| Pytest Suite | 117/117 passing | All test modules green |
+| Tool Validation | 111/111 | Tools called by pytest or `test_tools.py` |
 | Unit Support | Verified | Field and Metric units work |
 | Array Support | Verified | Multi-value inputs handled |
 

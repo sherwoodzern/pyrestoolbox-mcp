@@ -1154,7 +1154,7 @@ def register_gas_tools(mcp: MCPServer) -> None:
             "hft": float(result.hft),
             "hfp": float(result.hfp),
             "subcooling": float(result.subcooling),
-            "in_hydrate_zone": bool(result.in_hydrate_zone),
+            "in_hydrate_zone": bool(result.in_hydrate_window),
             "method": request.method,
             "units": {
                 "temperature": "degC" if request.metric else "degF",

@@ -334,3 +334,40 @@ async def test_oil_pvt_pressure_lists(mcp_client, tool, extra, per_point):
         point = {name: column[i] for name, column in per_point.items()}
         single = await mcp_client.call_tool(tool, {"request": {**OIL, **extra, **point, "p": p}})
         assert single.structured_content["value"] == pytest.approx(values[i])
+
+
+@pytest.mark.anyio
+async def test_oil_harmonize_pvt_round_trip(mcp_client):
+    """The rsb found for a bubble point gives that bubble point back."""
+    fluid = {"degf": 180.0, "api": 35.0, "sg_sp": 0.75}
+    from_pb = await mcp_client.call_tool("oil_harmonize_pvt", {"request": {**fluid, "pb": 3500.0}})
+    rsb = from_pb.structured_content["rsb"]
+    assert from_pb.structured_content["bubble_point"] == pytest.approx(3500.0)
+    assert rsb > 0
+
+    from_rsb = await mcp_client.call_tool("oil_harmonize_pvt", {"request": {**fluid, "rsb": rsb}})
+    assert from_rsb.structured_content["bubble_point"] == pytest.approx(3500.0, rel=1e-3)
+
+
+@pytest.mark.anyio
+async def test_create_oil_pvt(mcp_client):
+    """Rs rises to rsb at the bubble point and stays there; Bo shrinks above it."""
+    result = await mcp_client.call_tool(
+        "create_oil_pvt",
+        {
+            "request": {
+                "api": 35.0,
+                "sg_sp": 0.75,
+                "pb": 3500.0,
+                "rsb": 800.0,
+                "temperature": 180.0,
+                "pressures": [1000.0, 3500.0, 5000.0],
+            }
+        },
+    )
+    below, at_pb, above = result.structured_content["oil_pvt_properties"]
+    assert below["rs"] < at_pb["rs"]
+    assert at_pb["rs"] == pytest.approx(800.0)
+    assert above["rs"] == pytest.approx(800.0)
+    assert above["bo"] < at_pb["bo"]
+    assert above["density"] > at_pb["density"]

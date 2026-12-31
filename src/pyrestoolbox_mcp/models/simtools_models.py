@@ -132,8 +132,7 @@ class RachfordRiceRequest(BaseModel):
 class ExtractProblemCellsRequest(BaseModel):
     """Request model for ECLIPSE problem cell extraction."""
 
-    filename: str = Field(..., description="Path to ECLIPSE/Intersect PRT file")
-    silent: bool = Field(True, description="Suppress console output")
+    filename: str = Field(..., description="Path to Intersect PRT file")
 
 
 class ZipSimDeckRequest(BaseModel):
@@ -144,7 +143,6 @@ class ZipSimDeckRequest(BaseModel):
             "example": {
                 "files2scrape": ["CASE.DATA"],
                 "tozip": False,
-                "console_summary": True,
             }
         }
     )
@@ -153,7 +151,6 @@ class ZipSimDeckRequest(BaseModel):
         ..., min_length=1, description="List of deck files to process (e.g., ['CASE.DATA'])"
     )
     tozip: bool = Field(False, description="Create zip archive of all referenced files")
-    console_summary: bool = Field(True, description="Print summary to console")
 
 
 class BlackOilTableRequest2(BaseModel):

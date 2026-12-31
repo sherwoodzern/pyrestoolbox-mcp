@@ -149,3 +149,57 @@ async def test_decline_forecast_volume_per_step(mcp_client):
     data = result.structured_content
     assert len(data["volume"]) == len(data["time"])
     assert sum(data["volume"]) == pytest.approx(data["cumulative"][-1])
+
+
+@pytest.mark.anyio
+async def test_fit_decline_cumulative(mcp_client):
+    """A straight rate-versus-cumulative line is an exponential decline with that slope."""
+    cumulative = [0.0, 20000.0, 40000.0, 60000.0, 80000.0]
+    rates = [1000.0 - 0.0035 * np_ for np_ in cumulative]
+    result = await mcp_client.call_tool(
+        "fit_decline_cumulative",
+        {"request": {"cumulative_production": cumulative, "rates": rates, "method": "exponential"}},
+    )
+    data = result.structured_content
+    assert data["method"] == "exponential"
+    assert data["qi"] == pytest.approx(1000.0, rel=1e-3)
+    assert data["di"] == pytest.approx(0.0035, rel=1e-3)
+    assert data["r_squared"] == pytest.approx(1.0)
+
+
+@pytest.mark.anyio
+async def test_duong_rate(mcp_client):
+    """The rate at t=1 is qi, and later rates follow the Duong equation."""
+    import math
+
+    qi, a, m = 1000.0, 1.5, 1.2
+    result = await mcp_client.call_tool(
+        "duong_rate", {"request": {"qi": qi, "a": a, "m": m, "t": [1.0, 100.0]}}
+    )
+    first, later = result.structured_content["rate"]
+    assert first == pytest.approx(qi)
+    assert later == pytest.approx(
+        qi * 100.0**-m * math.exp(a / (1 - m) * (100.0 ** (1 - m) - 1))
+    )
+
+
+RATIO_X = [0.0, 1000.0, 2000.0, 3000.0, 4000.0]
+
+
+@pytest.mark.anyio
+async def test_fit_ratio_then_forecast(mcp_client):
+    """A fitted linear ratio trend recovers its line, and the forecast evaluates it."""
+    fit = await mcp_client.call_tool(
+        "fit_ratio",
+        {"request": {"x": RATIO_X, "ratio": [1.0 + 0.0005 * x for x in RATIO_X], "method": "linear"}},
+    )
+    data = fit.structured_content
+    assert data["a"] == pytest.approx(1.0)
+    assert data["b"] == pytest.approx(0.0005)
+    assert data["r_squared"] == pytest.approx(1.0)
+
+    forecast = await mcp_client.call_tool(
+        "ratio_forecast",
+        {"request": {"method": "linear", "a": data["a"], "b": data["b"], "x": [0.0, 2000.0, 6000.0]}},
+    )
+    assert forecast.structured_content["ratio"] == pytest.approx([1.0, 2.0, 4.0])

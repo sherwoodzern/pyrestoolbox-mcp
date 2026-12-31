@@ -2429,7 +2429,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         delta_T = request.temperature_change
 
         # Uniaxial thermal stress (plane strain condition)
-        sigma_thermal = -E * alpha_T * delta_T / (1 - nu)
+        sigma_thermal = E * alpha_T * delta_T / (1 - nu)
 
         # At wellbore wall, hoop stress is affected
         # Cooling reduces hoop stress (more tensile)
@@ -2508,13 +2508,13 @@ def register_geomech_tools(mcp: MCPServer) -> None:
 
         if request.correlation == "mcnally" and request.sonic_dt is not None:
             # McNally (1987) for sandstone
-            ucs = 1200 * np.exp(-0.036 * request.sonic_dt)
+            ucs = 1200 * np.exp(-0.036 * request.sonic_dt) * 145.038  # MPa to psi
             lithology_range = [2000, 15000]
 
         elif request.correlation == "horsrud" and request.sonic_dt is not None:
             # Horsrud (2001) for shale
-            vp_km_s = 304.8 / request.sonic_dt / 3.281  # Convert to km/s
-            ucs = 0.77 * (vp_km_s * 1000) ** 2.93 / 145.038  # Convert MPa to psi
+            vp_km_s = 304.8 / request.sonic_dt
+            ucs = 0.77 * vp_km_s**2.93 * 145.038  # MPa to psi
             lithology_range = [500, 8000]
 
         elif request.correlation == "chang" and request.youngs_modulus is not None:
@@ -2536,7 +2536,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         else:
             # Default: use sonic if available with McNally
             if request.sonic_dt is not None:
-                ucs = 1200 * np.exp(-0.036 * request.sonic_dt)
+                ucs = 1200 * np.exp(-0.036 * request.sonic_dt) * 145.038  # MPa to psi
                 correlation_used = "mcnally (default)"
             elif request.porosity is not None:
                 ucs = 254 * (1 - 2.7 * request.porosity) ** 2 * 145.038
