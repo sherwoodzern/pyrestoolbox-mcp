@@ -1,7 +1,7 @@
 ---
 name: pyrestoolbox-mcp
 description: >
-  Skill for using the pyResToolbox MCP Server — a 110-tool reservoir engineering
+  Skill for using the pyResToolbox MCP Server — a 111-tool reservoir engineering
   calculation suite exposed via the Model Context Protocol. Use this skill whenever
   the user asks about petroleum engineering calculations, PVT analysis, well
   performance, inflow performance relationships (IPR), reservoir simulation input
@@ -18,7 +18,7 @@ description: >
 # pyResToolbox MCP Server — Agent Usage Guide
 
 This skill teaches you how to effectively use the **pyResToolbox MCP Server**, which
-provides 110 production-ready reservoir engineering tools via the Model Context Protocol.
+provides 111 production-ready reservoir engineering tools via the Model Context Protocol.
 
 The server wraps the [pyResToolbox](https://github.com/mwburgoyne/pyResToolbox) Python
 library by Mark Burgoyne and is served through
@@ -420,6 +420,7 @@ The `rw` (wellbore radius) must be less than `re` (drainage radius) or validatio
 | `holdback_decline_test` | time[], rates[] | holdback_fraction=0.25; fits each Arps model on early data and reports its % error on the held-back points |
 | `fit_decline_cumulative` | cumulative_production[], rates[] | method="best", NO duong option |
 | `decline_forecast` | qi, t_end | di=0.0, b=0.0, method="hyperbolic", dt=1.0, q_min=0.0, uptime=1.0, a/m for Duong |
+| `auto_decline_forecast` | time[], rates[], forecast_time | dt=1.0, q_min=0.0, uptime=1.0, holdback_fraction=0.25; runs holdback_decline_test, fit_decline and decline_forecast and returns future periods only |
 | `arps_rate` | qi, di, b, t | — |
 | `arps_cumulative` | qi, di, b, t | — |
 | `estimated_ultimate_recovery` | qi, di, b, q_min | — |
@@ -587,5 +588,5 @@ Common errors and fixes:
 
 ## References
 
-For the complete parameter reference of all 110 tools, read:
+For the complete parameter reference of all 111 tools, read:
 - `references/tools-reference.md` — Full tool signatures with every parameter, type, constraint, and default

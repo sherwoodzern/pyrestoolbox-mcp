@@ -114,6 +114,32 @@ async def test_holdback_decline_test(mcp_client):
     assert exponential["mean_abs_pct_error"] == pytest.approx(0.0, abs=1e-6)
 
 
+async def test_auto_decline_forecast(mcp_client):
+    """One call gives the same future forecast as the three separate steps."""
+    time = list(range(24))
+    rates = [1200.0 / (1.0 + 0.5 * 0.12 * t) ** 2 for t in time]
+    auto = await mcp_client.call_tool(
+        "auto_decline_forecast",
+        {"request": {"time": time, "rates": rates, "forecast_time": 12}},
+    )
+    data = auto.structured_content
+    assert data["fit"]["method"] == data["holdback_test"]["lowest_error"] == "hyperbolic"
+    assert data["forecast"]["time"] == list(range(24, 36))
+
+    fit = data["fit"]
+    separate = await mcp_client.call_tool(
+        "decline_forecast",
+        {"request": {"method": "hyperbolic", "qi": fit["qi"], "di": fit["di"], "b": fit["b"], "t_end": 35}},
+    )
+    steps = separate.structured_content
+    assert data["forecast"]["rate"] == pytest.approx(steps["rate"][23:])
+    assert data["forecast"]["volume"] == pytest.approx(steps["volume"][23:])
+    assert data["forecast"]["total_volume"] == pytest.approx(sum(steps["volume"][23:]))
+    assert data["forecast"]["rate"] == pytest.approx(
+        [1200.0 / (1.0 + 0.5 * 0.12 * t) ** 2 for t in range(24, 36)], rel=1e-3
+    )
+
+
 async def test_decline_forecast_volume_per_step(mcp_client):
     """Per-step volumes add up to the cumulative."""
     result = await mcp_client.call_tool(
