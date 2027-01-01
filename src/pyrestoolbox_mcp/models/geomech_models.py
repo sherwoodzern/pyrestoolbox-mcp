@@ -52,8 +52,11 @@ class PorePressureEatonRequest(BaseModel):
         ..., gt=0, description="Normal compaction trend value at this depth"
     )
     overburden_psi: float = Field(..., gt=0, description="Overburden stress at depth (psi)")
-    eaton_exponent: float = Field(
-        3.0, gt=0, le=5, description="Eaton exponent (3.0 for sonic, 1.2 for resistivity)"
+    eaton_exponent: Optional[float] = Field(
+        None,
+        gt=0,
+        le=5,
+        description="Eaton exponent. Defaults to 3.0 for sonic, 1.2 for resistivity",
     )
     method: Literal["sonic", "resistivity"] = Field("sonic", description="Method type")
 
@@ -195,6 +198,7 @@ class BreakoutWidthRequest(BaseModel):
                 "sigma_h_min": 6500.0,
                 "pore_pressure": 4680.0,
                 "mud_weight": 9.0,
+                "depth": 10000.0,
                 "wellbore_azimuth": 45.0,
                 "ucs": 3000.0,
                 "friction_angle": 30.0,
@@ -206,6 +210,7 @@ class BreakoutWidthRequest(BaseModel):
     sigma_h_min: float = Field(..., gt=0, description="Minimum horizontal stress (psi)")
     pore_pressure: float = Field(..., gt=0, description="Formation pore pressure (psi)")
     mud_weight: float = Field(..., gt=0, description="Drilling fluid density (ppg)")
+    depth: float = Field(..., gt=0, description="True vertical depth (ft)")
     wellbore_azimuth: float = Field(..., ge=0, le=360, description="Well azimuth (degrees, 0-360)")
     ucs: float = Field(..., gt=0, description="Unconfined compressive strength (psi)")
     friction_angle: float = Field(..., gt=0, lt=90, description="Internal friction angle (degrees)")
@@ -608,7 +613,7 @@ class BreakoutStressInversionRequest(BaseModel):
         json_schema_extra={
             "example": {
                 "breakout_width": 60.0,
-                "sigma_v": 10000.0,
+                "sigma_h_min": 7000.0,
                 "pore_pressure": 4500.0,
                 "mud_weight": 10.0,
                 "ucs": 5000.0,
@@ -621,7 +626,7 @@ class BreakoutStressInversionRequest(BaseModel):
     breakout_width: float = Field(
         ..., gt=0, lt=180, description="Observed breakout angular width (degrees)"
     )
-    sigma_v: float = Field(..., gt=0, description="Vertical stress (psi)")
+    sigma_h_min: float = Field(..., gt=0, description="Minimum horizontal stress (psi)")
     pore_pressure: float = Field(..., gt=0, description="Formation pore pressure (psi)")
     mud_weight: float = Field(
         ..., gt=0, description="Drilling fluid density during observation (ppg)"
@@ -714,6 +719,9 @@ class ThermalStressRequest(BaseModel):
         6e-6, gt=0, description="Linear thermal expansion coefficient (1/degF) - typical 5-8e-6"
     )
     biot_coefficient: float = Field(1.0, gt=0, le=1, description="Biot coefficient")
+    depth: Optional[float] = Field(
+        None, gt=0, description="True vertical depth (ft), for the mud weight change"
+    )
 
 
 class UCSFromLogsRequest(BaseModel):
@@ -752,9 +760,6 @@ class CriticalDrawdownRequest(BaseModel):
                 "sigma_h_min": 6500.0,
                 "reservoir_pressure": 5000.0,
                 "ucs": 3000.0,
-                "cohesion": 500.0,
-                "friction_angle": 30.0,
-                "wellbore_radius": 0.354,
             }
         }
     )
@@ -763,6 +768,6 @@ class CriticalDrawdownRequest(BaseModel):
     sigma_h_min: float = Field(..., gt=0, description="Minimum horizontal stress (psi)")
     reservoir_pressure: float = Field(..., gt=0, description="Initial reservoir pressure (psi)")
     ucs: float = Field(..., gt=0, description="Unconfined compressive strength (psi)")
-    cohesion: float = Field(..., ge=0, description="Rock cohesion (psi)")
-    friction_angle: float = Field(..., gt=0, lt=90, description="Internal friction angle (degrees)")
-    wellbore_radius: float = Field(0.354, gt=0, description="Wellbore radius (ft)")
+    poroelastic_constant: float = Field(
+        0.0, ge=0, le=1.0, description="Poroelastic constant A = α(1-2ν)/(1-ν), between 0 and 1"
+    )
