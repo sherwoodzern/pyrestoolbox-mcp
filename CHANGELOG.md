@@ -236,6 +236,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `geomech_horizontal_stress` regime label now follows the stresses returned
   - `geomech_fault_stability` no longer takes `fault_strike` and `sigma_1_azimuth`, which it never used; it is documented as a two-dimensional analysis with sigma 1 vertical
   - `geomech_dynamic_to_static_moduli` `correlation` now defaults to the one for the lithology
+- Geomechanics heuristics replaced with published relations:
+  - `geomech_critical_drawdown` uses the Willson et al. (2002) critical flowing pressure and now agrees with `geomech_sand_production`; takes optional `poroelastic_constant`; `cohesion`, `friction_angle` and `wellbore_radius` are no longer used, and `q_factor` is no longer returned
+  - `geomech_breakout_stress_inversion` takes `sigma_h_min` as a required input in place of `sigma_v`, where it used an assumed stress ratio; it inverts exactly what `geomech_breakout_width` predicts, and refuses inputs that give a maximum stress below the minimum
+  - `geomech_breakout_width` takes `depth` as a required input, where it estimated depth from pore pressure
+  - `geomech_thermal_stress` takes optional `depth`; the equivalent mud weight change is null without it, where it assumed 10,000 ft
+  - `geomech_shear_failure_criteria` Modified Wiebols-Cook implemented as published (Zhou 1994)
+  - `geomech_dynamic_to_static_moduli` Eissa-Kazi uses the published relation Es = 0.74 Ed - 0.82 GPa; the other options are documented as rule-of-thumb factors
+  - `geomech_pore_pressure_eaton` exponent defaults to 1.2 for resistivity (3.0 for sonic)
+  - `geomech_ucs_from_logs` Vernik is treated as a sandstone correlation
 - All scripts in `examples/` run again: updated to the `mcp.Client` API, current result field names and valid inputs
 
 ### Changed

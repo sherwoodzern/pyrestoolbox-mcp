@@ -220,6 +220,7 @@ async def main():
                     "sigma_h_min": sigma_h_min,
                     "pore_pressure": pore_pressure,
                     "mud_weight": recommended_mw,
+                    "depth": depth,
                     "wellbore_azimuth": 45.0,
                     "ucs": ucs,
                     "friction_angle": friction_angle,

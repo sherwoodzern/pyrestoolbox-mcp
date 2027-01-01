@@ -420,7 +420,7 @@ Calculate pore pressure using Eaton's method from sonic or resistivity logs.
 | `observed_value` | float | **required** | gt=0 | Observed sonic (μs/ft) or resistivity (ohm-m) |
 | `normal_value` | float | **required** | gt=0 | Normal compaction trend value at this depth |
 | `overburden_psi` | float | **required** | gt=0 | Overburden stress at depth (psi) |
-| `eaton_exponent` | float | 3.0 | gt=0, le=5 | Eaton exponent (3.0 for sonic, 1.2 for resistivity) |
+| `eaton_exponent` | float | None | gt=0, le=5 | Eaton exponent. Defaults to 3.0 for sonic, 1.2 for resistivity |
 | `method` | Literal['sonic', 'resistivity'] | 'sonic' |  | Method type |
 
 ### `geomech_effective_stress`
@@ -482,6 +482,7 @@ Calculate borehole breakout width using Kirsch elastic solution.
 | `sigma_h_min` | float | **required** | gt=0 | Minimum horizontal stress (psi) |
 | `pore_pressure` | float | **required** | gt=0 | Formation pore pressure (psi) |
 | `mud_weight` | float | **required** | gt=0 | Drilling fluid density (ppg) |
+| `depth` | float | **required** | gt=0 | True vertical depth (ft) |
 | `wellbore_azimuth` | float | **required** | ge=0, le=360 | Well azimuth (degrees, 0-360) |
 | `ucs` | float | **required** | gt=0 | Unconfined compressive strength (psi) |
 | `friction_angle` | float | **required** | gt=0, lt=90 | Internal friction angle (degrees) |
@@ -656,7 +657,7 @@ Estimate horizontal stress magnitude from observed breakout width.
 | Parameter | Type | Default | Constraint | Description |
 |-----------|------|---------|------------|-------------|
 | `breakout_width` | float | **required** | gt=0, lt=180 | Observed breakout angular width (degrees) |
-| `sigma_v` | float | **required** | gt=0 | Vertical stress (psi) |
+| `sigma_h_min` | float | **required** | gt=0 | Minimum horizontal stress (psi) |
 | `pore_pressure` | float | **required** | gt=0 | Formation pore pressure (psi) |
 | `mud_weight` | float | **required** | gt=0 | Drilling fluid density during observation (ppg) |
 | `ucs` | float | **required** | gt=0 | Unconfined compressive strength (psi) |
@@ -697,6 +698,7 @@ Calculate thermal stress effects on wellbore and formation.
 | `poisson_ratio` | float | **required** | gt=0, lt=0.5 | Poisson |
 | `thermal_expansion_coefficient` | float | 6e-06 | gt=0 | Linear thermal expansion coefficient (1/degF) - typical 5-8e-6 |
 | `biot_coefficient` | float | 1.0 | gt=0, le=1 | Biot coefficient |
+| `depth` | float | None | gt=0 | True vertical depth (ft), for the mud weight change |
 
 ### `geomech_ucs_from_logs`
 Estimate Unconfined Compressive Strength (UCS) from well log data.
@@ -718,9 +720,7 @@ Calculate critical drawdown pressure before sand/shear failure at wellbore.
 | `sigma_h_min` | float | **required** | gt=0 | Minimum horizontal stress (psi) |
 | `reservoir_pressure` | float | **required** | gt=0 | Initial reservoir pressure (psi) |
 | `ucs` | float | **required** | gt=0 | Unconfined compressive strength (psi) |
-| `cohesion` | float | **required** | ge=0 | Rock cohesion (psi) |
-| `friction_angle` | float | **required** | gt=0, lt=90 | Internal friction angle (degrees) |
-| `wellbore_radius` | float | 0.354 | gt=0 | Wellbore radius (ft) |
+| `poroelastic_constant` | float | 0.0 | ge=0, le=1.0 | Poroelastic constant A = α(1-2ν)/(1-ν), between 0 and 1 |
 
 ---
 ## Inflow Tools

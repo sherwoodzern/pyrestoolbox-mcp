@@ -41,12 +41,15 @@ _CORRELATION_FOR_LITHOLOGY = {
     "carbonate": "plona_cook",
     "shale": "linear",
 }
-# Static/dynamic factors for Young's modulus and Poisson's ratio
+# Rule-of-thumb static/dynamic factors for Young's modulus and Poisson's ratio.
+# Young's modulus for "eissa_kazi" uses the published relation instead.
 _STATIC_FACTORS = {
-    "eissa_kazi": (0.541, 0.87),
+    "eissa_kazi": (None, 0.87),
     "plona_cook": (0.70, 0.90),
     "linear": (0.60, 0.85),
 }
+_PSI_PER_GPA = 145038
+_EATON_EXPONENT = {"sonic": 3.0, "resistivity": 1.2}
 
 
 def register_geomech_tools(mcp: MCPServer) -> None:
@@ -134,7 +137,8 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         - **observed_value** (float, required): Observed sonic (μs/ft) or resistivity (ohm-m)
         - **normal_value** (float, required): Normal compaction trend value at this depth
         - **overburden_psi** (float, required): Overburden stress at depth (psi)
-        - **eaton_exponent** (float, optional, default=3.0): Eaton exponent
+        - **eaton_exponent** (float, optional): Eaton exponent. Defaults to 3.0 for
+          sonic and 1.2 for resistivity
           Use 3.0 for sonic, 1.2 for resistivity
         - **method** (str, optional, default="sonic"): "sonic" or "resistivity"
 
@@ -186,8 +190,9 @@ def register_geomech_tools(mcp: MCPServer) -> None:
             ratio = request.observed_value / request.normal_value
 
         # Eaton equation
+        exponent = request.eaton_exponent or _EATON_EXPONENT[request.method]
         pore_pressure = request.overburden_psi - (request.overburden_psi - hydrostatic) * (
-            ratio**request.eaton_exponent
+            ratio**exponent
         )
 
         gradient = pore_pressure / request.depth
@@ -580,17 +585,14 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         - **inputs** (dict): Echo of input parameters
 
         **Correlations:**
-        Eissa-Kazi (sandstone):
-        - Estatic = 0.541 × Edynamic
-        - νstatic = 0.87 × νdynamic
+        Eissa-Kazi (sandstone), published relation (Eissa & Kazi 1988):
+        - Estatic = 0.74 × Edynamic - 0.82, moduli in GPa
 
-        Plona-Cook (carbonate):
-        - Estatic = 0.70 × Edynamic
-        - νstatic = 0.90 × νdynamic
-
-        Linear (shale/mixed):
-        - Estatic = 0.60 × Edynamic
-        - νstatic = 0.85 × νdynamic
+        Rule-of-thumb factors, not published correlations:
+        - "plona_cook" (carbonate): Estatic = 0.70 × Edynamic
+        - "linear" (shale/mixed): Estatic = 0.60 × Edynamic
+        - Poisson's ratio: νstatic = 0.87, 0.90 or 0.85 × νdynamic for the three
+          options in the order above
 
         **Why This Matters:**
         - Wellbore stability requires static properties
@@ -613,12 +615,17 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         correlation = request.correlation or _CORRELATION_FOR_LITHOLOGY[request.lithology]
         E_factor, nu_factor = _STATIC_FACTORS[correlation]
 
-        # Apply conversions
         static_youngs = None
         static_poisson = None
+        correction_factor = None
 
         if request.dynamic_youngs is not None:
-            static_youngs = request.dynamic_youngs * E_factor
+            if correlation == "eissa_kazi":
+                # Eissa & Kazi (1988): Es = 0.74 Ed - 0.82, moduli in GPa
+                static_youngs = 0.74 * request.dynamic_youngs - 0.82 * _PSI_PER_GPA
+            else:
+                static_youngs = request.dynamic_youngs * E_factor
+            correction_factor = static_youngs / request.dynamic_youngs
 
         if request.dynamic_poisson is not None:
             static_poisson = request.dynamic_poisson * nu_factor
@@ -626,7 +633,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         return {
             "static_youngs": float(static_youngs) if static_youngs is not None else None,
             "static_poisson": float(static_poisson) if static_poisson is not None else None,
-            "correction_factor": float(E_factor),
+            "correction_factor": correction_factor,
             "correlation_used": correlation,
             "units": "psi (except Poisson's ratio is dimensionless)",
             "inputs": request.model_dump(),
@@ -645,6 +652,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         - **sigma_h_min** (float, required): Minimum horizontal stress (psi)
         - **pore_pressure** (float, required): Formation pore pressure (psi)
         - **mud_weight** (float, required): Drilling fluid density (ppg)
+        - **depth** (float, required): True vertical depth (ft)
         - **wellbore_azimuth** (float, required): Well azimuth (degrees, 0-360)
         - **ucs** (float, required): Unconfined compressive strength (psi)
         - **friction_angle** (float, required): Internal friction angle (degrees)
@@ -690,9 +698,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         }
         ```
         """
-        # Calculate mud pressure at depth (estimate depth from stress)
-        depth_est = request.pore_pressure / 0.465  # Estimate depth from PP
-        mud_pressure = 0.052 * request.mud_weight * depth_est
+        mud_pressure = 0.052 * request.mud_weight * request.depth
 
         # Kirsch solution: calculate tangential stress at critical angle
         # Minimum tangential stress (maximum compression) occurs at 90° to sigma_h_max
@@ -760,7 +766,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         mud_pressure_critical = (
             3 * request.sigma_h_max - request.sigma_h_min - ucs + (q - 1) * request.pore_pressure
         ) / (1 + q)
-        critical_mud_weight = max(mud_pressure_critical, 0.0) / (0.052 * depth_est)
+        critical_mud_weight = max(mud_pressure_critical, 0.0) / (0.052 * request.depth)
 
         return {
             "breakout_width": float(breakout_width),
@@ -1955,7 +1961,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         2. Drucker-Prager: √J2 = a + bI1 (smooth approximation)
         3. Mogi-Coulomb: τoct = a + bσm,2 (includes σ2 effect)
         4. Modified Lade: (I1³/I3 - 27)(I1/Pa)^m = η
-        5. Modified Wiebols-Cook: J2^0.5 = C0 + C1I1 + C2(σ2-σ3)
+        5. Modified Wiebols-Cook (Zhou 1994): J2^0.5 = A + B×J1 + C×J1², J1 = mean stress
 
         **Note:** Mohr-Coulomb is conservative; true triaxial criteria account for
         σ2 strengthening effect and typically predict higher strength.
@@ -2063,17 +2069,27 @@ def register_geomech_tools(mcp: MCPServer) -> None:
 
         # Modified Wiebols-Cook
         if "modified_wiebols" in request.criteria:
-            # Simplified version
-            I1 = sigma_1 + sigma_2 + sigma_3
+            # Zhou (1994): sqrt(J2) = A + B × J1 + C × J1², with J1 the mean stress
+            J1 = (sigma_1 + sigma_2 + sigma_3) / 3
             J2 = (
                 (sigma_1 - sigma_2) ** 2 + (sigma_2 - sigma_3) ** 2 + (sigma_1 - sigma_3) ** 2
             ) / 6
+            q = (1 + sin_phi) / (1 - sin_phi)
+            biaxial_strength = (1 + 0.6 * tan_phi) * UCS
 
-            # Constants derived from UCS and friction angle
-            C1 = UCS / 3  # Simplified
-            C2 = 0.1  # Typical value
+            C_mwc = (
+                np.sqrt(27)
+                / (2 * biaxial_strength + (q - 1) * sigma_3 - UCS)
+                * (
+                    (biaxial_strength + (q - 1) * sigma_3 - UCS)
+                    / (2 * biaxial_strength + (2 * q + 1) * sigma_3 - UCS)
+                    - (q - 1) / (q + 2)
+                )
+            )
+            B_mwc = np.sqrt(3) * (q - 1) / (q + 2) - C_mwc / 3 * (2 * UCS + (q + 2) * sigma_3)
+            A_mwc = UCS / np.sqrt(3) - UCS / 3 * B_mwc - UCS**2 / 9 * C_mwc
 
-            failure_mwc = C1 + C2 * (sigma_2 - sigma_3)
+            failure_mwc = A_mwc + B_mwc * J1 + C_mwc * J1**2
             strength_ratio_mwc = np.sqrt(J2) / failure_mwc if failure_mwc > 0 else 999
 
             results["modified_wiebols"] = {
@@ -2108,7 +2124,8 @@ def register_geomech_tools(mcp: MCPServer) -> None:
 
         **Parameters:**
         - **breakout_width** (float, required): Observed breakout angular width (degrees)
-        - **sigma_v** (float, required): Vertical stress (psi)
+        - **sigma_h_min** (float, required): Minimum horizontal stress (psi), for
+          example from a leak-off test
         - **pore_pressure** (float, required): Formation pore pressure (psi)
         - **mud_weight** (float, required): Mud weight during observation (ppg)
         - **ucs** (float, required): Unconfined compressive strength (psi)
@@ -2118,7 +2135,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         **Returns:**
         Dictionary with:
         - **estimated_sigma_h_max** (float): Estimated maximum horizontal stress (psi)
-        - **estimated_sigma_h_min** (float): Estimated minimum horizontal stress (psi)
+        - **sigma_h_min** (float): The minimum horizontal stress supplied (psi)
         - **stress_ratio** (float): σH/σh ratio
         - **confidence** (str): Confidence level based on breakout width
 
@@ -2152,31 +2169,20 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         # At θ = 90° - wbo/2:
         # σθ_eff = σH + σh - 2(σH - σh)cos(2θ) - Pmud - Pp
 
-        # Assume normal faulting: σv > σH > σh
-        # First estimate: σh_min from σv using typical K0
-        k0 = 0.4 + 0.4 * sin_phi  # Typical K0 relationship
-        sigma_h_min_est = k0 * (request.sigma_v - request.pore_pressure) + request.pore_pressure
-
-        # Solve for σH_max given breakout width
-        # σθ_failure + Pp + Pmud = σH + σh - 2(σH - σh)cos(2θbo)
+        # Solve for σH_max given the breakout width and σh_min:
+        # σH(1 - 2cos2θ) + σh(1 + 2cos2θ) = σθ_failure + Pp + Pmud
+        sigma_h_min = request.sigma_h_min
         cos_2theta = np.cos(2 * theta_breakout)
-
-        # Rearranging: σH(1 - 2cos2θ) + σh(1 + 2cos2θ) = σθ_failure + Pp + Pmud
-        coef_H = 1 - 2 * cos_2theta
-        coef_h = 1 + 2 * cos_2theta
-
         rhs = sigma_theta_failure + request.pore_pressure + mud_pressure
+        sigma_h_max_est = (rhs - (1 + 2 * cos_2theta) * sigma_h_min) / (1 - 2 * cos_2theta)
 
-        if abs(coef_H) > 0.01:  # Avoid division by near-zero
-            sigma_h_max_est = (rhs - coef_h * sigma_h_min_est) / coef_H
-        else:
-            sigma_h_max_est = request.sigma_v  # Fallback
+        if sigma_h_max_est < sigma_h_min:
+            raise ValueError(
+                f"The inputs give a maximum horizontal stress ({sigma_h_max_est:.0f} psi) below "
+                f"the minimum ({sigma_h_min:.0f} psi); they are not consistent with this breakout"
+            )
 
-        # Validate estimates
-        if sigma_h_max_est < sigma_h_min_est:
-            sigma_h_max_est = sigma_h_min_est * 1.2  # Minimum anisotropy
-
-        stress_ratio = sigma_h_max_est / sigma_h_min_est if sigma_h_min_est > 0 else 1.0
+        stress_ratio = sigma_h_max_est / sigma_h_min
 
         # Confidence based on breakout width
         if 30 <= request.breakout_width <= 90:
@@ -2188,7 +2194,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
 
         return {
             "estimated_sigma_h_max": float(sigma_h_max_est),
-            "estimated_sigma_h_min": float(sigma_h_min_est),
+            "sigma_h_min": float(sigma_h_min),
             "stress_ratio": float(stress_ratio),
             "confidence": confidence,
             "breakout_angle_from_shmax": float(90 - request.breakout_width / 2),
@@ -2384,6 +2390,8 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         - **poisson_ratio** (float, required): Poisson's ratio
         - **thermal_expansion_coefficient** (float, optional): α_T (1/degF)
         - **biot_coefficient** (float, optional): Biot coefficient
+        - **depth** (float, optional): True vertical depth (ft); needed for the
+          equivalent mud weight change, which is null without it
 
         **Returns:**
         Dictionary with:
@@ -2394,7 +2402,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
 
         **Formulas:**
         Thermal stress (constrained condition):
-        σ_thermal = -E × α_T × ΔT / (1 - ν)
+        σ_thermal = E × α_T × ΔT / (1 - ν)  (negative for cooling)
 
         Where:
         - E = Young's modulus
@@ -2434,13 +2442,13 @@ def register_geomech_tools(mcp: MCPServer) -> None:
             fracture_effect = "No thermal effect"
             mud_weight_effect = "No thermal effect"
 
-        # Equivalent mud weight change (at typical depth of 10000 ft)
-        emw_change = hoop_change / (0.052 * 10000)
+        # Equivalent mud weight change needs the depth
+        emw_change = hoop_change / (0.052 * request.depth) if request.depth else None
 
         return {
             "thermal_stress": float(sigma_thermal),
             "hoop_stress_change": float(hoop_change),
-            "equivalent_mud_weight_change": float(emw_change),
+            "equivalent_mud_weight_change": emw_change,
             "temperature_change": float(delta_T),
             "stability_effect": stability_effect,
             "fracture_effect": fracture_effect,
@@ -2484,7 +2492,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         Lal (1999) - Shale:
         UCS = 10 × (304.8/Δt - 1)
 
-        Vernik (1993) - Carbonate:
+        Vernik (1993) - Sandstone:
         UCS = 254 × (1 - 2.7φ)²
         """
         ucs = None
@@ -2513,7 +2521,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
             lithology_range = [500, 5000]
 
         elif request.correlation == "vernik" and request.porosity is not None:
-            # Vernik (1993) for carbonate
+            # Vernik et al. (1993) for clean, well-consolidated sandstone
             ucs = 254 * (1 - 2.7 * request.porosity) ** 2 * 145.038  # MPa to psi
             lithology_range = [2000, 25000]
 
@@ -2541,9 +2549,8 @@ def register_geomech_tools(mcp: MCPServer) -> None:
 
         # Confidence based on correlation applicability
         if (
-            (request.lithology == "sandstone" and request.correlation == "mcnally")
+            (request.lithology == "sandstone" and request.correlation in ["mcnally", "vernik"])
             or (request.lithology == "shale" and request.correlation in ["horsrud", "lal"])
-            or (request.lithology == "carbonate" and request.correlation == "vernik")
         ):
             confidence = "high"
         else:
@@ -2576,9 +2583,7 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         - **sigma_h_min** (float, required): Minimum horizontal stress (psi)
         - **reservoir_pressure** (float, required): Current reservoir pressure (psi)
         - **ucs** (float, required): Unconfined compressive strength (psi)
-        - **cohesion** (float, required): Rock cohesion (psi)
-        - **friction_angle** (float, required): Internal friction angle (degrees)
-        - **wellbore_radius** (float, optional): Wellbore radius (ft)
+        - **poroelastic_constant** (float, optional, default=0.0): A = α(1-2ν)/(1-ν)
 
         **Returns:**
         Dictionary with:
@@ -2592,40 +2597,17 @@ def register_geomech_tools(mcp: MCPServer) -> None:
         As drawdown increases, tangential stress increases until rock fails.
 
         **Formula:**
-        σθ_max = 3σH - σh - Pw + Pp (at θ = 90°)
-        Failure when: σθ_max = UCS + q × σr
-        Solve for minimum Pw (= Pwf critical)
+        Willson et al. (2002) critical bottomhole flowing pressure:
+        Pwf_crit = (3σH - σh - UCS) / (2 - A) - Pres × A / (2 - A)
+        Critical drawdown = Pres - Pwf_crit
         """
-        # Mohr-Coulomb parameters
-        phi_rad = np.deg2rad(request.friction_angle)
-        sin_phi = np.sin(phi_rad)
-
-        # q factor
-        q = (1 + sin_phi) / (1 - sin_phi)
-
-        # Effective stresses at initial reservoir pressure
-        sigma_H_eff = request.sigma_h_max - request.reservoir_pressure
-        sigma_h_eff = request.sigma_h_min - request.reservoir_pressure
-
-        # Maximum hoop stress concentration factor
-        # At θ = 90° (perpendicular to σH): σθ = 3σH - σh - ΔP
-        # Using effective stresses
-
-        # At critical flowing BHP (Pwf_crit):
-        # Maximum tangential effective stress = rock failure stress
-        # σθ_eff = 3(σH - Pp) - (σh - Pp) - (Pp - Pwf) = UCS + q × σr_eff
-        # σr_eff = Pwf - Pp (negative for underbalanced)
-
-        # Rearranging for critical Pwf:
-        # 3σH_eff - σh_eff + (Pp - Pwf) = UCS + q(Pwf - Pp)
-        # 3σH_eff - σh_eff + Pp - Pwf = UCS + q×Pwf - q×Pp
-        # 3σH_eff - σh_eff + Pp + q×Pp = UCS + Pwf(1 + q)
-        # Pwf_crit = (3σH_eff - σh_eff + (1+q)×Pp - UCS) / (1 + q)
-
+        # Willson et al. (2002): with the pore pressure at the wall equal to the flowing
+        # pressure, the wall yields when 3σH - σh - Pwf(2 - A) - A × Pres = UCS
         ucs = request.ucs
-        pwf_crit = (3 * sigma_H_eff - sigma_h_eff + (1 + q) * request.reservoir_pressure - ucs) / (
-            1 + q
-        )
+        A = request.poroelastic_constant
+        pwf_crit = (
+            3 * request.sigma_h_max - request.sigma_h_min - ucs - A * request.reservoir_pressure
+        ) / (2 - A)
 
         # Critical drawdown
         critical_drawdown = request.reservoir_pressure - pwf_crit
@@ -2654,7 +2636,6 @@ def register_geomech_tools(mcp: MCPServer) -> None:
             "safe_rate_factor": float(safe_rate_factor),
             "failure_mechanism": failure_mechanism,
             "ucs_used": float(ucs),
-            "q_factor": float(q),
             "units": "psi",
             "inputs": request.model_dump(),
         }
